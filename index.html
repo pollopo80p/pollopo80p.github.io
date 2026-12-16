@@ -732,39 +732,43 @@
            Ogni messaggio viene pubblicato come messaggio "retained" su un
            sotto-argomento con il suo id: chi entra dopo li riceve tutti,
            cosi' la cronologia resta visibile. */
-        var mqttClient = null;
-        var mqttReady = false;
+        /* Ci colleghiamo a DUE server contemporaneamente e pubblichiamo su
+           entrambi: cosi' messaggi e annuncio si ritrovano sempre, anche se
+           un server non risponde. I doppioni vengono scartati per id. */
+        var mqttClients = [];   // {client, ready}
+        function mqttAnyReady() {
+          return mqttClients.some(function (c) { return c.ready; });
+        }
+        function publishAll(topic, payload, done) {
+          var ready = mqttClients.filter(function (c) { return c.ready; });
+          if (!ready.length) { if (done) done(new Error("non collegato")); return; }
+          var finished = false;
+          ready.forEach(function (c) {
+            c.client.publish(topic, payload, { qos: 1, retain: true }, function (err) {
+              if (done && !finished) { finished = true; done(err || null); }
+            });
+          });
+        }
         var MQTT_BROKERS = [
           "wss://broker.emqx.io:8084/mqtt",
           "wss://broker.hivemq.com:8884/mqtt"
         ];
         function connectMqtt() {
           if (!window.mqtt) return;
-          var brokerIndex = 0;
-          function tryBroker() {
-            if (brokerIndex >= MQTT_BROKERS.length) return;
-            var settled = false;
-            var client;
+          MQTT_BROKERS.forEach(function (url) {
+            var entry = { client: null, ready: false };
             try {
-              client = mqtt.connect(MQTT_BROKERS[brokerIndex], {
+              entry.client = mqtt.connect(url, {
                 clientId: "paolo-chat-" + Math.random().toString(16).slice(2, 10),
                 clean: true,
                 connectTimeout: 6000,
                 reconnectPeriod: 3000
               });
-            } catch (e) { brokerIndex++; tryBroker(); return; }
-            mqttClient = client;
-            var failTimer = setTimeout(function () {
-              if (settled) return;
-              settled = true;
-              try { client.end(true); } catch (e) {}
-              brokerIndex++;
-              tryBroker();
-            }, 7000);
+            } catch (e) { return; }
+            mqttClients.push(entry);
+            var client = entry.client;
             client.on("connect", function () {
-              settled = true;
-              clearTimeout(failTimer);
-              mqttReady = true;
+              entry.ready = true;
               statusDot.classList.add("on");
               statusText.textContent = "Collegato ✅";
               client.subscribe(TOPIC + "/control/+", { qos: 1 });
@@ -778,19 +782,9 @@
               if (parsed.ts && Date.now() - parsed.ts > 30 * 24 * 3600 * 1000) return;
               addMessage(parsed, false);
             });
-            client.on("offline", function () { mqttReady = false; });
-            client.on("error", function () {
-              mqttReady = false;
-              if (!settled) {
-                settled = true;
-                clearTimeout(failTimer);
-                try { client.end(true); } catch (e) {}
-                brokerIndex++;
-                tryBroker();
-              }
-            });
-          }
-          tryBroker();
+            client.on("offline", function () { entry.ready = false; });
+            client.on("error", function () { entry.ready = false; });
+          });
         }
         function handleControl(topic, text) {
           var data;
@@ -814,8 +808,8 @@
           handleControl(TOPIC + "/control/" + kind, payload);
           var attempts = 0;
           (function attempt() {
-            if (mqttClient && mqttReady) {
-              mqttClient.publish(TOPIC + "/control/" + kind, payload, { qos: 1, retain: true });
+            if (mqttAnyReady()) {
+              publishAll(TOPIC + "/control/" + kind, payload);
             } else if (++attempts <= 30) {
               setTimeout(attempt, 300);
             }
@@ -825,9 +819,8 @@
           return new Promise(function (resolve, reject) {
             var attempts = 0;
             (function attempt() {
-              if (mqttClient && mqttReady) {
-                mqttClient.publish(TOPIC + "/msg/" + msg.id, payload,
-                  { qos: 1, retain: true },
+              if (mqttAnyReady()) {
+                publishAll(TOPIC + "/msg/" + msg.id, payload,
                   function (err) { err ? reject(err) : resolve(); });
               } else if (++attempts <= 20) {
                 setTimeout(attempt, 300);
@@ -906,7 +899,7 @@
           askConfirmFn("Cancello TUTTI i messaggi per tutti?").then(function (ok) {
           if (!ok) return;
           messages.forEach(function (m) {
-            if (mqttClient && mqttReady) mqttClient.publish(TOPIC + "/msg/" + m.id, "", { qos: 1, retain: true });
+            publishAll(TOPIC + "/msg/" + m.id, "");
           });
           publishControl("cleared", { ts: Date.now() });
           showToast("🧹 Chat pulita!");
@@ -919,7 +912,7 @@
           if (!ok) return;
           var ids = Object.keys(deletedIds); ids.push(last.id);
           publishControl("deleted", { ids: ids, ts: Date.now() });
-          if (mqttClient && mqttReady) mqttClient.publish(TOPIC + "/msg/" + last.id, "", { qos: 1, retain: true });
+          publishAll(TOPIC + "/msg/" + last.id, "");
           showToast("🗑️ Messaggio cancellato.");
           });
         });
