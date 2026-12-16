@@ -4,7 +4,11 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <link rel="icon" href="data:," />
+    <link rel="icon" type="image/png" href="icon-192.png" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <link rel="manifest" href="manifest.json" />
+    <meta name="theme-color" content="#5e35b1" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <title>Chat con gli amici</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -407,6 +411,10 @@
       .ask-row button { flex:1; min-height:56px; font-size:1.15rem; font-weight:800; border:none; border-radius:14px; }
       #askOk { background:#5e35b1; color:#fff; }
       #askCancel { background:#eceff1; color:#37474f; }
+
+      #installBtn { display:block; width:calc(100% - 24px); margin:10px 12px 0; min-height:54px;
+        font-size:1.1rem; font-weight:800; border:none; border-radius:16px;
+        background:#5e35b1; color:#fff; padding:12px; }
     </style>
   </head>
   <body>
@@ -420,6 +428,7 @@
       </header>
 
       <div class="note">Chi ha il link può leggere e scrivere: mandalo solo ai tuoi amici.</div>
+      <button id="installBtn" type="button">📱 Metti l'icona sul telefono</button>
       <div id="announcement" role="status"></div>
       <div id="adminBar" aria-label="Comandi del padrone di casa">
         <button id="adminClear" type="button">🧹 Pulisci chat</button>
@@ -821,6 +830,9 @@
                 reject(new Error("mqtt non collegato"));
               }
       
+            })();
+          });
+        }
 
         /* Finestra di domanda dentro la pagina (niente finestre del browser) */
         var askScreen = document.getElementById("askScreen");
@@ -932,9 +944,6 @@
           showToast("✅ " + name.trim() + " sbloccato.");
           });
         });
-      })();
-          });
-        }
 
         render(true);
         connectLive();
@@ -1118,6 +1127,22 @@
           window.speechSynthesis.getVoices();
           window.speechSynthesis.onvoiceschanged = function () { window.speechSynthesis.getVoices(); };
         }
+
+
+        /* ---------- Icona sul telefono (installa la chat) ---------- */
+        var deferredInstall = null;
+        window.addEventListener("beforeinstallprompt", function (e) {
+          e.preventDefault();
+          deferredInstall = e;
+        });
+        document.getElementById("installBtn").addEventListener("click", function () {
+          if (deferredInstall) {
+            deferredInstall.prompt();
+            deferredInstall.userChoice.then(function () { deferredInstall = null; });
+          } else {
+            askConfirmFn("Per mettere l'icona sul telefono:\n1) Tocca i tre puntini ⋮ in alto nel browser\n2) Tocca \"Aggiungi a schermata Home\"\n3) Tocca \"Aggiungi\"\n\nPoi troverai l'icona viola della chat tra le tue app 💬");
+          }
+        });
 
         /* ---------- Invita un amico ---------- */
         var toastTimer = null;
