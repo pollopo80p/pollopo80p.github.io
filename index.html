@@ -767,8 +767,8 @@
               mqttReady = true;
               statusDot.classList.add("on");
               statusText.textContent = "Collegato ✅";
-              client.subscribe(TOPIC + "/msg/+", { qos: 1 });
               client.subscribe(TOPIC + "/control/+", { qos: 1 });
+              client.subscribe(TOPIC + "/msg/+", { qos: 1 });
             });
             client.on("message", function (topic, payload) {
               if (topic.indexOf("/control/") !== -1) { handleControl(topic, payload.toString()); return; }
@@ -812,9 +812,14 @@
         function publishControl(kind, data) {
           var payload = JSON.stringify(data);
           handleControl(TOPIC + "/control/" + kind, payload);
-          if (mqttClient && mqttReady) {
-            mqttClient.publish(TOPIC + "/control/" + kind, payload, { qos: 1, retain: true });
-          }
+          var attempts = 0;
+          (function attempt() {
+            if (mqttClient && mqttReady) {
+              mqttClient.publish(TOPIC + "/control/" + kind, payload, { qos: 1, retain: true });
+            } else if (++attempts <= 30) {
+              setTimeout(attempt, 300);
+            }
+          })();
         }
         function publishMqtt(msg, payload) {
           return new Promise(function (resolve, reject) {
