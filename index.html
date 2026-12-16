@@ -1,0 +1,859 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Chat con gli amici</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #e7dfd3;
+        --bg-dot: rgba(90, 70, 40, 0.08);
+        --bar: #075e54;
+        --bar-text: #ffffff;
+        --panel: #f6f1e7;
+        --ink: #1c2422;
+        --muted: #5d6a66;
+        --bubble-other: #ffffff;
+        --bubble-mine: #d9f2c2;
+        --chip: #ffffff;
+        --chip-border: #cbbfa8;
+        --accent: #128c7e;
+        --accent-strong: #075e54;
+        --invite: #25b558;
+        --danger: #b3261e;
+        --danger-bg: #fdecea;
+        --note-bg: #fff3cd;
+        --note-ink: #5c4a12;
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0b141a;
+          --bg-dot: rgba(255, 255, 255, 0.045);
+          --bar: #1f2c34;
+          --bar-text: #e9edef;
+          --panel: #111b21;
+          --ink: #e9edef;
+          --muted: #a7b4ba;
+          --bubble-other: #202c33;
+          --bubble-mine: #005c4b;
+          --chip: #202c33;
+          --chip-border: #37464f;
+          --accent: #00a884;
+          --accent-strong: #00a884;
+          --invite: #00a884;
+          --danger: #ffb4ab;
+          --danger-bg: #3a2321;
+          --note-bg: #332d17;
+          --note-ink: #f0dfa8;
+          --shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        font-family: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        color: var(--ink);
+        background: var(--bg);
+      }
+      button { font-family: inherit; cursor: pointer; }
+      button:focus-visible, textarea:focus-visible, input:focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      .app {
+        display: flex;
+        flex-direction: column;
+        height: 100dvh;
+        max-width: 860px;
+        margin: 0 auto;
+      }
+
+      /* ---------- Barra in alto ---------- */
+      header {
+        background: var(--bar);
+        color: var(--bar-text);
+        padding: 8px 14px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        box-shadow: var(--shadow);
+        z-index: 3;
+      }
+      .title-block { flex: 1 1 auto; min-width: 150px; }
+      h1 { margin: 0; font-size: 1.45rem; font-weight: 900; line-height: 1.15; }
+      .status {
+        display: flex; align-items: center; gap: 7px;
+        font-size: 1rem; font-weight: 700; opacity: 0.95; margin-top: 2px;
+      }
+      .dot {
+        width: 13px; height: 13px; border-radius: 50%;
+        background: #f5b301; flex: none;
+      }
+      .dot.on { background: #37e08b; }
+      #inviteBtn {
+        background: var(--invite);
+        color: #fff;
+        border: none;
+        border-radius: 999px;
+        font-size: 1.25rem;
+        font-weight: 900;
+        padding: 14px 22px;
+        min-height: 56px;
+        box-shadow: var(--shadow);
+      }
+      #inviteBtn:active { transform: scale(0.97); }
+
+      .note {
+        background: var(--note-bg);
+        color: var(--note-ink);
+        font-size: 0.98rem;
+        font-weight: 700;
+        line-height: 1.3;
+        padding: 8px 14px;
+        text-align: center;
+      }
+
+      /* ---------- Messaggi ---------- */
+      #messages {
+        flex: 1 1 auto;
+        overflow-y: auto;
+        padding: 16px 12px 8px;
+        background-image: radial-gradient(var(--bg-dot) 1.6px, transparent 1.7px);
+        background-size: 22px 22px;
+        -webkit-overflow-scrolling: touch;
+      }
+      .empty {
+        text-align: center;
+        font-size: 1.35rem;
+        font-weight: 800;
+        color: var(--muted);
+        margin: 26px 20px;
+        line-height: 1.5;
+      }
+      .empty .big { font-size: 2.6rem; display: block; margin-bottom: 10px; }
+      .row { display: flex; margin: 0 0 10px; }
+      .row.mine { justify-content: flex-end; }
+      .bubble {
+        max-width: 84%;
+        background: var(--bubble-other);
+        border-radius: 18px;
+        border-top-left-radius: 4px;
+        padding: 10px 14px 8px;
+        box-shadow: var(--shadow);
+      }
+      .row.mine .bubble {
+        background: var(--bubble-mine);
+        border-radius: 18px;
+        border-top-right-radius: 4px;
+      }
+      .who {
+        font-size: 1.1rem;
+        font-weight: 900;
+        line-height: 1.2;
+        margin-bottom: 2px;
+        overflow-wrap: anywhere;
+      }
+      .text {
+        font-size: 1.35rem;
+        font-weight: 600;
+        line-height: 1.35;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .text.only-emoji { font-size: 3rem; line-height: 1.15; }
+      .meta {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-top: 4px;
+      }
+      .time { font-size: 0.95rem; font-weight: 700; color: var(--muted); }
+      .speakBtn {
+        border: none;
+        background: rgba(127, 127, 127, 0.16);
+        border-radius: 999px;
+        font-size: 1.25rem;
+        min-width: 44px;
+        min-height: 44px;
+        padding: 4px 10px;
+        line-height: 1;
+      }
+      .speakBtn:active { transform: scale(0.94); }
+
+      /* ---------- Frasi pronte ed emoji ---------- */
+      .quick {
+        background: var(--panel);
+        padding: 8px 10px 2px;
+      }
+      .quick-label {
+        font-size: 1rem; font-weight: 900; color: var(--muted);
+        margin: 2px 4px 6px;
+      }
+      .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+      .chip {
+        background: var(--chip);
+        color: var(--ink);
+        border: 2px solid var(--chip-border);
+        border-radius: 999px;
+        font-size: 1.08rem;
+        font-weight: 800;
+        padding: 8px 14px;
+        min-height: 44px;
+      }
+      .chip:active { transform: scale(0.96); background: var(--bubble-mine); }
+      .emojis { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 0 6px; }
+      .emojiBtn {
+        background: none; border: none;
+        font-size: 1.85rem; line-height: 1;
+        min-width: 48px; min-height: 48px;
+        border-radius: 14px; padding: 4px;
+      }
+      .emojiBtn:active { transform: scale(1.2); }
+
+      /* ---------- Avviso errore ---------- */
+      #errorBar {
+        display: none;
+        background: var(--danger-bg);
+        color: var(--danger);
+        font-size: 1.15rem;
+        font-weight: 800;
+        line-height: 1.35;
+        padding: 12px 16px;
+        text-align: center;
+      }
+      #errorBar.show { display: block; }
+
+      /* ---------- Scrittura ---------- */
+      .composer {
+        background: var(--panel);
+        display: flex;
+        align-items: flex-end;
+        gap: 8px;
+        padding: 8px 10px calc(10px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      }
+      #micBtn {
+        flex: none;
+        width: 60px; height: 60px;
+        border-radius: 50%;
+        border: none;
+        background: var(--chip);
+        border: 2px solid var(--chip-border);
+        font-size: 1.7rem;
+        line-height: 1;
+      }
+      #micBtn.listening {
+        background: var(--danger);
+        color: #fff;
+        animation: pulse 1s infinite;
+      }
+      @keyframes pulse {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.1); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #micBtn.listening { animation: none; }
+      }
+      #input {
+        flex: 1 1 auto;
+        font-family: inherit;
+        font-size: 1.3rem;
+        font-weight: 600;
+        color: var(--ink);
+        background: var(--chip);
+        border: 2px solid var(--chip-border);
+        border-radius: 26px;
+        padding: 14px 18px;
+        min-height: 60px;
+        max-height: 140px;
+        resize: none;
+      }
+      #sendBtn {
+        flex: none;
+        min-height: 60px;
+        border: none;
+        border-radius: 999px;
+        background: var(--accent);
+        color: #fff;
+        font-size: 1.3rem;
+        font-weight: 900;
+        padding: 12px 22px;
+        box-shadow: var(--shadow);
+      }
+      #sendBtn:active { transform: scale(0.96); }
+      #sendBtn:disabled { opacity: 0.55; }
+
+      .name-line {
+        background: var(--panel);
+        padding: 0 14px 6px;
+        font-size: 1rem;
+        font-weight: 700;
+        color: var(--muted);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      #changeNameBtn {
+        background: none; border: none;
+        color: var(--accent-strong);
+        font-size: 1rem; font-weight: 900;
+        padding: 8px 6px; min-height: 40px;
+        text-decoration: underline;
+      }
+
+      /* ---------- Schermata nome ---------- */
+      #nameScreen {
+        position: fixed; inset: 0; z-index: 10;
+        background: var(--bg);
+        display: none;
+        align-items: center; justify-content: center;
+        padding: 20px;
+      }
+      #nameScreen.show { display: flex; }
+      .name-card {
+        background: var(--panel);
+        border-radius: 24px;
+        box-shadow: var(--shadow);
+        padding: 32px 26px;
+        width: 100%; max-width: 440px;
+        text-align: center;
+      }
+      .name-card .big { font-size: 3.4rem; }
+      .name-card h2 { font-size: 1.9rem; font-weight: 900; margin: 10px 0 6px; }
+      .name-card p { font-size: 1.2rem; font-weight: 700; color: var(--muted); margin: 0 0 20px; line-height: 1.4; }
+      #nameInput {
+        width: 100%;
+        font-family: inherit;
+        font-size: 1.5rem; font-weight: 800;
+        text-align: center;
+        color: var(--ink);
+        background: var(--chip);
+        border: 3px solid var(--chip-border);
+        border-radius: 16px;
+        padding: 16px;
+        min-height: 64px;
+      }
+      #enterBtn {
+        width: 100%;
+        margin-top: 16px;
+        border: none; border-radius: 999px;
+        background: var(--accent); color: #fff;
+        font-size: 1.45rem; font-weight: 900;
+        padding: 18px; min-height: 68px;
+        box-shadow: var(--shadow);
+      }
+      #enterBtn:active { transform: scale(0.97); }
+      #nameError {
+        display: none;
+        color: var(--danger);
+        font-size: 1.1rem; font-weight: 800;
+        margin-top: 12px;
+      }
+
+      /* ---------- Conferma link copiato ---------- */
+      #toast {
+        position: fixed;
+        left: 50%; top: 84px;
+        transform: translateX(-50%) translateY(-16px);
+        background: #1c2422; color: #fff;
+        font-size: 1.2rem; font-weight: 900; line-height: 1.35;
+        padding: 16px 24px; border-radius: 24px;
+        box-shadow: 0 4px 18px rgba(0,0,0,0.35);
+        opacity: 0; pointer-events: none;
+        transition: opacity 0.25s, transform 0.25s;
+        z-index: 20; text-align: center;
+        max-width: calc(100vw - 32px);
+      }
+      #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+      @media (max-width: 420px) {
+        h1 { font-size: 1.18rem; }
+        header { flex-wrap: nowrap; }
+        .title-block { min-width: 0; }
+        #inviteBtn { font-size: 1.08rem; padding: 12px 16px; min-height: 52px; flex: none; }
+        .text { font-size: 1.28rem; }
+        #sendBtn { padding: 12px 16px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <header>
+        <div class="title-block">
+          <h1>💬 Chat con gli amici</h1>
+          <div class="status"><span class="dot" id="statusDot"></span><span id="statusText">Mi collego…</span></div>
+        </div>
+        <button id="inviteBtn" type="button">➕ Invita un amico</button>
+      </header>
+
+      <div class="note">I messaggi restano visibili solo per alcune ore. Chi ha il link può leggere e scrivere: mandalo solo ai tuoi amici.</div>
+
+      <main id="messages" aria-live="polite"></main>
+
+      <div id="errorBar" role="alert"></div>
+
+      <section class="quick" aria-label="Frasi pronte">
+        <div class="quick-label">Tocca una frase per inviarla 👇</div>
+        <div class="chips" id="chips"></div>
+        <div class="emojis" id="emojis" aria-label="Faccine"></div>
+      </section>
+
+      <div class="name-line">
+        <span id="myNameLabel"></span>
+        <button id="changeNameBtn" type="button">Cambia nome</button>
+      </div>
+
+      <form class="composer" id="composer">
+        <button id="micBtn" type="button" aria-label="Detta il messaggio con la voce" title="Parla e io scrivo">🎤</button>
+        <textarea id="input" rows="1" placeholder="Scrivi qui…" aria-label="Scrivi il messaggio" autocomplete="off"></textarea>
+        <button id="sendBtn" type="submit">Invia ➤</button>
+      </form>
+    </div>
+
+    <div id="nameScreen">
+      <div class="name-card">
+        <div class="big">👋</div>
+        <h2>Come ti chiami?</h2>
+        <p>Scrivi il tuo nome, così i tuoi amici sanno chi scrive.</p>
+        <input id="nameInput" type="text" maxlength="30" placeholder="Il tuo nome" autocomplete="name" />
+        <button id="enterBtn" type="button">Entra nella chat 💬</button>
+        <div id="nameError">Scrivi prima il tuo nome 🙂</div>
+      </div>
+    </div>
+
+    <div id="toast" role="status"></div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        var TOPIC = "paolo-chat-8ed98d41c7fd7d404adb8e728af0fbcf";
+        var BASE = "https://ntfy.sh/" + TOPIC;
+
+        var messagesEl = document.getElementById("messages");
+        var inputEl = document.getElementById("input");
+        var sendBtn = document.getElementById("sendBtn");
+        var micBtn = document.getElementById("micBtn");
+        var errorBar = document.getElementById("errorBar");
+        var statusDot = document.getElementById("statusDot");
+        var statusText = document.getElementById("statusText");
+        var nameScreen = document.getElementById("nameScreen");
+        var nameInput = document.getElementById("nameInput");
+        var nameError = document.getElementById("nameError");
+        var myNameLabel = document.getElementById("myNameLabel");
+        var toast = document.getElementById("toast");
+
+        /* ---------- Nome ---------- */
+        var myName = "";
+        try { myName = (localStorage.getItem("chatAmiciNome") || "").trim(); } catch (e) { myName = ""; }
+
+        function showNameScreen() {
+          nameInput.value = myName;
+          nameError.style.display = "none";
+          nameScreen.classList.add("show");
+          setTimeout(function () { nameInput.focus(); }, 60);
+        }
+        function hideNameScreen() { nameScreen.classList.remove("show"); }
+        function refreshNameLabel() {
+          myNameLabel.textContent = myName ? "Sei entrato come: " + myName : "";
+        }
+        function saveName() {
+          var v = nameInput.value.trim().slice(0, 30);
+          if (!v) { nameError.style.display = "block"; nameInput.focus(); return; }
+          myName = v;
+          try { localStorage.setItem("chatAmiciNome", myName); } catch (e) {}
+          refreshNameLabel();
+          hideNameScreen();
+          render();
+          inputEl.focus();
+        }
+        document.getElementById("enterBtn").addEventListener("click", saveName);
+        nameInput.addEventListener("keydown", function (ev) {
+          if (ev.key === "Enter") { ev.preventDefault(); saveName(); }
+        });
+        document.getElementById("changeNameBtn").addEventListener("click", showNameScreen);
+        refreshNameLabel();
+        if (!myName) showNameScreen();
+
+        /* ---------- Messaggi ---------- */
+        var messages = [];           // {name, text, ts, id}
+        var seenInternal = {};       // id interno del mittente
+        var seenNtfy = {};           // id ntfy
+        var NAME_COLORS = ["#c2185b", "#1565c0", "#2e7d32", "#ef6c00", "#6a1b9a", "#00838f", "#ad1457", "#4527a0", "#00695c", "#d84315"];
+
+        function colorFor(name) {
+          var h = 0;
+          for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+          return NAME_COLORS[h % NAME_COLORS.length];
+        }
+        function isMine(m) {
+          return myName && m.name.trim().toLowerCase() === myName.trim().toLowerCase();
+        }
+        function formatTime(ts) {
+          var d = new Date(ts);
+          var now = new Date();
+          var time = d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+          var sameDay = d.getDate() === now.getDate() && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+          if (sameDay) return "oggi " + time;
+          return d.toLocaleDateString("it-IT", { day: "numeric", month: "short" }) + " " + time;
+        }
+        function isOnlyEmoji(text) {
+          var t = text.trim();
+          if (!t || t.length > 12) return false;
+          try {
+            return /^[\p{Extended_Pictographic}\uFE0F\u200D\s]+$/u.test(t);
+          } catch (e) { return false; }
+        }
+
+        function nearBottom() {
+          return messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 160;
+        }
+        function scrollToBottom() { messagesEl.scrollTop = messagesEl.scrollHeight; }
+
+        function render(forceScroll) {
+          var stick = forceScroll || nearBottom();
+          messagesEl.innerHTML = "";
+          if (!messages.length) {
+            var empty = document.createElement("div");
+            empty.className = "empty";
+            var big = document.createElement("span");
+            big.className = "big";
+            big.textContent = "💬";
+            empty.appendChild(big);
+            empty.appendChild(document.createTextNode("Ancora nessun messaggio."));
+            empty.appendChild(document.createElement("br"));
+            empty.appendChild(document.createTextNode("Scrivi tu il primo, oppure tocca una frase qui sotto! 👇"));
+            messagesEl.appendChild(empty);
+            return;
+          }
+          messages.forEach(function (m) {
+            var row = document.createElement("div");
+            row.className = "row" + (isMine(m) ? " mine" : "");
+            var bubble = document.createElement("div");
+            bubble.className = "bubble";
+
+            var who = document.createElement("div");
+            who.className = "who";
+            who.style.color = colorFor(m.name);
+            who.textContent = isMine(m) ? m.name + " (tu)" : m.name;
+            bubble.appendChild(who);
+
+            var text = document.createElement("div");
+            text.className = "text" + (isOnlyEmoji(m.text) ? " only-emoji" : "");
+            text.textContent = m.text;
+            bubble.appendChild(text);
+
+            var meta = document.createElement("div");
+            meta.className = "meta";
+            var time = document.createElement("span");
+            time.className = "time";
+            time.textContent = formatTime(m.ts);
+            meta.appendChild(time);
+            var speak = document.createElement("button");
+            speak.type = "button";
+            speak.className = "speakBtn";
+            speak.textContent = "🔊";
+            speak.setAttribute("aria-label", "Ascolta il messaggio di " + m.name);
+            speak.title = "Ascolta";
+            speak.addEventListener("click", function () { speakMessage(m); });
+            meta.appendChild(speak);
+            bubble.appendChild(meta);
+
+            row.appendChild(bubble);
+            messagesEl.appendChild(row);
+          });
+          if (stick) scrollToBottom();
+        }
+
+        function addMessage(m, forceScroll) {
+          if (!m || typeof m.name !== "string" || typeof m.text !== "string") return false;
+          if (!m.name.trim() || !m.text.trim()) return false;
+          if (typeof m.ts !== "number" || !isFinite(m.ts)) m.ts = Date.now();
+          if (m.id && seenInternal[m.id]) return false;
+          if (m.id) seenInternal[m.id] = true;
+          messages.push({ name: m.name.slice(0, 30), text: m.text.slice(0, 2000), ts: m.ts, id: m.id || "" });
+          messages.sort(function (a, b) { return a.ts - b.ts; });
+          render(forceScroll);
+          return true;
+        }
+
+        /* Un evento ntfy: {id: "...", message: "{\"name\":...}"} */
+        function handleNtfyEvent(ev, forceScroll) {
+          if (!ev || typeof ev.message !== "string" || !ev.message) return;
+          if (ev.id) {
+            if (seenNtfy[ev.id]) return;
+            seenNtfy[ev.id] = true;
+          }
+          var parsed;
+          try { parsed = JSON.parse(ev.message); } catch (e) { return; }
+          addMessage(parsed, forceScroll);
+        }
+
+        /* ---------- Cronologia recente + tempo reale ---------- */
+        var historyLoaded = false;
+        var queued = [];
+
+        function loadHistory() {
+          fetch(BASE + "/json?poll=1&since=12h")
+            .then(function (res) {
+              if (!res.ok) throw new Error("http " + res.status);
+              return res.text();
+            })
+            .then(function (body) {
+              body.split("\n").forEach(function (line) {
+                line = line.trim();
+                if (!line) return;
+                var ev;
+                try { ev = JSON.parse(line); } catch (e) { return; }
+                handleNtfyEvent(ev, false);
+              });
+            })
+            .catch(function () { /* niente cronologia: la chat parte vuota, il tempo reale continua */ })
+            .then(function () {
+              historyLoaded = true;
+              queued.forEach(function (ev) { handleNtfyEvent(ev, false); });
+              queued = [];
+              render(true);
+            });
+        }
+
+        function connectLive() {
+          var es;
+          try {
+            es = new EventSource(BASE + "/sse");
+          } catch (e) {
+            statusText.textContent = "Collegamento non riuscito";
+            return;
+          }
+          es.onopen = function () {
+            statusDot.classList.add("on");
+            statusText.textContent = "Collegato ✅";
+          };
+          es.onmessage = function (e) {
+            var ev;
+            try { ev = JSON.parse(e.data); } catch (err) { return; }
+            if (!historyLoaded) { queued.push(ev); return; }
+            handleNtfyEvent(ev, false);
+          };
+          es.onerror = function () {
+            statusDot.classList.remove("on");
+            statusText.textContent = "Mi ricollego…";
+            /* EventSource riprova da solo */
+          };
+        }
+
+        render(true);
+        connectLive();
+        loadHistory();
+
+        /* ---------- Invio ---------- */
+        function newId() {
+          if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+          return "id-" + Date.now() + "-" + Math.random().toString(16).slice(2);
+        }
+        var errorTimer = null;
+        function showError(msg) {
+          errorBar.textContent = msg;
+          errorBar.classList.add("show");
+          clearTimeout(errorTimer);
+          errorTimer = setTimeout(function () { errorBar.classList.remove("show"); }, 8000);
+        }
+        function hideError() { errorBar.classList.remove("show"); }
+
+        var sending = false;
+        function sendText(rawText) {
+          var text = (rawText || "").trim();
+          if (!text) return;
+          if (!myName) { showNameScreen(); return; }
+          if (sending) return;
+          sending = true;
+          sendBtn.disabled = true;
+          hideError();
+
+          var msg = { name: myName, text: text, ts: Date.now(), id: newId() };
+          addMessage(msg, true); /* lo vedo subito; l'eco dal server viene scartata per id */
+
+          fetch(BASE, { method: "POST", body: JSON.stringify(msg) })
+            .then(function (res) {
+              if (!res.ok) throw new Error("http " + res.status);
+            })
+            .catch(function () {
+              /* Tolgo il fumetto non arrivato e rimetto il testo nella casella: non si perde niente */
+              messages = messages.filter(function (m) { return m.id !== msg.id; });
+              delete seenInternal[msg.id];
+              render(false);
+              if (!inputEl.value.trim()) inputEl.value = text;
+              autoGrow();
+              showError("⚠️ Messaggio non inviato. Controlla la connessione a internet e tocca di nuovo Invia.");
+              inputEl.focus();
+            })
+            .then(function () {
+              sending = false;
+              sendBtn.disabled = false;
+            });
+        }
+
+        document.getElementById("composer").addEventListener("submit", function (ev) {
+          ev.preventDefault();
+          var text = inputEl.value;
+          if (!text.trim()) return;
+          inputEl.value = "";
+          autoGrow();
+          sendText(text);
+          inputEl.focus();
+        });
+        inputEl.addEventListener("keydown", function (ev) {
+          if (ev.key === "Enter" && !ev.shiftKey) {
+            ev.preventDefault();
+            document.getElementById("composer").requestSubmit
+              ? document.getElementById("composer").requestSubmit()
+              : sendBtn.click();
+          }
+        });
+        function autoGrow() {
+          inputEl.style.height = "auto";
+          inputEl.style.height = Math.min(inputEl.scrollHeight, 140) + "px";
+        }
+        inputEl.addEventListener("input", autoGrow);
+
+        /* ---------- Frasi pronte ed emoji ---------- */
+        var PHRASES = ["Ciao! 👋", "Come stai?", "Tutto bene 😊", "Buongiorno ☀️", "Grazie! 🙏", "A presto!"];
+        var chipsEl = document.getElementById("chips");
+        PHRASES.forEach(function (p) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "chip";
+          b.textContent = p;
+          b.addEventListener("click", function () { sendText(p); });
+          chipsEl.appendChild(b);
+        });
+
+        var EMOJIS = ["😀", "😂", "❤️", "👍", "👋", "🎉", "😢"];
+        var emojisEl = document.getElementById("emojis");
+        EMOJIS.forEach(function (e) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "emojiBtn";
+          b.textContent = e;
+          b.setAttribute("aria-label", "Invia la faccina " + e);
+          b.addEventListener("click", function () { sendText(e); });
+          emojisEl.appendChild(b);
+        });
+
+        /* ---------- Microfono: dettatura ---------- */
+        var Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!Recognition) {
+          micBtn.style.display = "none";
+        } else {
+          var recognition = null;
+          var listening = false;
+          micBtn.addEventListener("click", function () {
+            if (listening && recognition) { recognition.stop(); return; }
+            recognition = new Recognition();
+            recognition.lang = "it-IT";
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 1;
+            recognition.onstart = function () {
+              listening = true;
+              micBtn.classList.add("listening");
+              micBtn.textContent = "🔴";
+              showToast("🎤 Sto ascoltando… parla pure");
+            };
+            recognition.onresult = function (e) {
+              var said = e.results[0][0].transcript.trim();
+              if (said) {
+                inputEl.value = inputEl.value.trim() ? inputEl.value.trim() + " " + said : said;
+                autoGrow();
+                inputEl.focus();
+              }
+            };
+            recognition.onerror = function () {
+              showError("⚠️ Non ho sentito bene. Riprova a parlare vicino al telefono.");
+            };
+            recognition.onend = function () {
+              listening = false;
+              micBtn.classList.remove("listening");
+              micBtn.textContent = "🎤";
+            };
+            try { recognition.start(); } catch (e) {}
+          });
+        }
+
+        /* ---------- Altoparlante: ascolta il messaggio ---------- */
+        function speakMessage(m) {
+          if (!("speechSynthesis" in window)) {
+            showError("⚠️ Questo telefono non può leggere i messaggi ad alta voce.");
+            return;
+          }
+          window.speechSynthesis.cancel();
+          var utter = new SpeechSynthesisUtterance(m.name + " dice: " + m.text);
+          utter.lang = "it-IT";
+          utter.rate = 0.95;
+          var voices = window.speechSynthesis.getVoices();
+          for (var i = 0; i < voices.length; i++) {
+            if (voices[i].lang && voices[i].lang.toLowerCase().indexOf("it") === 0) {
+              utter.voice = voices[i];
+              break;
+            }
+          }
+          window.speechSynthesis.speak(utter);
+        }
+        if ("speechSynthesis" in window) {
+          window.speechSynthesis.getVoices();
+          window.speechSynthesis.onvoiceschanged = function () { window.speechSynthesis.getVoices(); };
+        }
+
+        /* ---------- Invita un amico ---------- */
+        var toastTimer = null;
+        function showToast(msg) {
+          toast.textContent = msg;
+          toast.classList.add("show");
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(function () { toast.classList.remove("show"); }, 3200);
+        }
+        document.getElementById("inviteBtn").addEventListener("click", function () {
+          var url = location.href;
+          var shareData = {
+            title: "Chat con gli amici",
+            text: "Ciao! Entra nella nostra chat: tocca il link, scrivi il tuo nome e scrivici 💬",
+            url: url
+          };
+          if (navigator.share) {
+            navigator.share(shareData).catch(function () { /* annullato dall'utente */ });
+            return;
+          }
+          function copied() { showToast("Link copiato ✅ Ora incollalo in un messaggio al tuo amico"); }
+          function copyFailed() { showError("⚠️ Non riesco a copiare il link. Copialo dalla barra del browser e mandalo ai tuoi amici."); }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(url).then(copied).catch(function () { fallbackCopy(); });
+          } else {
+            fallbackCopy();
+          }
+          function fallbackCopy() {
+            var ta = document.createElement("textarea");
+            ta.value = url;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            var ok = false;
+            try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+            document.body.removeChild(ta);
+            if (ok) copied(); else copyFailed();
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>
