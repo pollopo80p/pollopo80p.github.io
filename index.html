@@ -393,10 +393,12 @@
       #announcement { display:none; background:#fff3cd; color:#664d03; font-size:1.15rem; font-weight:700;
         padding:12px 16px; text-align:center; border-bottom:2px solid #ffecb5; }
       #announcement.show { display:block; }
-      #adminBar { display:none; flex-wrap:wrap; gap:8px; padding:10px 12px; background:#ede7f6; }
+      #adminBar { display:none; position:fixed; top:74px; right:8px; z-index:40;
+        flex-direction:column; align-items:flex-end; gap:6px; }
       #adminBar.show { display:flex; }
-      #adminBar button { flex:1 1 30%; min-height:52px; font-size:1.02rem; font-weight:700; border:none;
-        border-radius:14px; background:#5e35b1; color:#fff; padding:10px 6px; }
+      #adminBar button { min-height:36px; font-size:.82rem; font-weight:700; border:none;
+        border-radius:999px; background:rgba(94,53,177,.92); color:#fff; padding:7px 12px;
+        box-shadow:0 2px 8px rgba(0,0,0,.25); }
       #adminBtn { background:none; border:none; font-size:1.3rem; padding:6px 10px; }
 
       #askScreen { display:none; position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:50;
@@ -431,11 +433,11 @@
       <button id="installBtn" type="button">📱 Metti l'icona sul telefono</button>
       <div id="announcement" role="status"></div>
       <div id="adminBar" aria-label="Comandi del padrone di casa">
-        <button id="adminClear" type="button">🧹 Pulisci chat</button>
-        <button id="adminDeleteLast" type="button">🗑️ Cancella ultimo</button>
+        <button id="adminClear" type="button">🧹 Pulisci</button>
+        <button id="adminDeleteLast" type="button">🗑️ Cancella</button>
         <button id="adminAnnounce" type="button">📣 Annuncio</button>
-        <button id="adminBlock" type="button">🚫 Blocca nome</button>
-        <button id="adminUnblock" type="button">✅ Sblocca nome</button>
+        <button id="adminBlock" type="button">🚫 Blocca</button>
+        <button id="adminUnblock" type="button">✅ Sblocca</button>
       </div>
 
       <main id="messages" aria-live="polite"></main>
