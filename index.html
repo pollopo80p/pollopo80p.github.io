@@ -397,7 +397,7 @@
         <button id="inviteBtn" type="button">➕ Invita un amico</button>
       </header>
 
-      <div class="note">I messaggi restano visibili solo per alcune ore. Chi ha il link può leggere e scrivere: mandalo solo ai tuoi amici.</div>
+      <div class="note">Chi ha il link può leggere e scrivere: mandalo solo ai tuoi amici.</div>
 
       <main id="messages" aria-live="polite"></main>
 
@@ -434,6 +434,7 @@
 
     <div id="toast" role="status"></div>
 
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
     <script>
       (function () {
         "use strict";
@@ -659,8 +660,88 @@
           };
         }
 
+        /* ---------- Collegamento principale (MQTT) ----------
+           Ogni messaggio viene pubblicato come messaggio "retained" su un
+           sotto-argomento con il suo id: chi entra dopo li riceve tutti,
+           cosi' la cronologia resta visibile. */
+        var mqttClient = null;
+        var mqttReady = false;
+        var MQTT_BROKERS = [
+          "wss://broker.emqx.io:8084/mqtt",
+          "wss://broker.hivemq.com:8884/mqtt"
+        ];
+        function connectMqtt() {
+          if (!window.mqtt) return;
+          var brokerIndex = 0;
+          function tryBroker() {
+            if (brokerIndex >= MQTT_BROKERS.length) return;
+            var settled = false;
+            var client;
+            try {
+              client = mqtt.connect(MQTT_BROKERS[brokerIndex], {
+                clientId: "paolo-chat-" + Math.random().toString(16).slice(2, 10),
+                clean: true,
+                connectTimeout: 6000,
+                reconnectPeriod: 3000
+              });
+            } catch (e) { brokerIndex++; tryBroker(); return; }
+            mqttClient = client;
+            var failTimer = setTimeout(function () {
+              if (settled) return;
+              settled = true;
+              try { client.end(true); } catch (e) {}
+              brokerIndex++;
+              tryBroker();
+            }, 7000);
+            client.on("connect", function () {
+              settled = true;
+              clearTimeout(failTimer);
+              mqttReady = true;
+              statusDot.classList.add("on");
+              statusText.textContent = "Collegato ✅";
+              client.subscribe(TOPIC + "/msg/+", { qos: 1 });
+            });
+            client.on("message", function (topic, payload) {
+              var parsed;
+              try { parsed = JSON.parse(payload.toString()); } catch (e) { return; }
+              if (!parsed || typeof parsed.name !== "string" || typeof parsed.text !== "string") return;
+              if (parsed.ts && Date.now() - parsed.ts > 30 * 24 * 3600 * 1000) return;
+              addMessage(parsed, false);
+            });
+            client.on("offline", function () { mqttReady = false; });
+            client.on("error", function () {
+              mqttReady = false;
+              if (!settled) {
+                settled = true;
+                clearTimeout(failTimer);
+                try { client.end(true); } catch (e) {}
+                brokerIndex++;
+                tryBroker();
+              }
+            });
+          }
+          tryBroker();
+        }
+        function publishMqtt(msg, payload) {
+          return new Promise(function (resolve, reject) {
+            var attempts = 0;
+            (function attempt() {
+              if (mqttClient && mqttReady) {
+                mqttClient.publish(TOPIC + "/msg/" + msg.id, payload,
+                  { qos: 1, retain: true },
+                  function (err) { err ? reject(err) : resolve(); });
+              } else if (++attempts <= 20) {
+                setTimeout(attempt, 300);
+              } else {
+                reject(new Error("mqtt non collegato"));
+              }
+            })();
+          });
+        }
+
         render(true);
         connectLive();
+        connectMqtt();
         loadHistory();
         /* Controllo di riserva ogni 4 secondi: se il collegamento in tempo
            reale si interrompe sul telefono, i messaggi arrivano comunque. */
@@ -710,7 +791,8 @@
             return fetch(BASE + "/publish?message=" + encodeURIComponent(payload), { cache: "no-store" })
               .then(function (res) { if (!res.ok) throw new Error("http " + res.status); });
           }
-          tryGet()
+          publishMqtt(msg, payload)
+            .catch(tryGet)
             .catch(tryPost)
             .then(function () { setTimeout(function () { pollMessages().catch(function () {}); }, 800); })
             .catch(function () {
