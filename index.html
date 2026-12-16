@@ -385,6 +385,15 @@
         .text { font-size: 1.28rem; }
         #sendBtn { padding: 12px 16px; }
       }
+
+      #announcement { display:none; background:#fff3cd; color:#664d03; font-size:1.15rem; font-weight:700;
+        padding:12px 16px; text-align:center; border-bottom:2px solid #ffecb5; }
+      #announcement.show { display:block; }
+      #adminBar { display:none; flex-wrap:wrap; gap:8px; padding:10px 12px; background:#ede7f6; }
+      #adminBar.show { display:flex; }
+      #adminBar button { flex:1 1 30%; min-height:52px; font-size:1.02rem; font-weight:700; border:none;
+        border-radius:14px; background:#5e35b1; color:#fff; padding:10px 6px; }
+      #adminBtn { background:none; border:none; font-size:1.3rem; padding:6px 10px; }
     </style>
   </head>
   <body>
@@ -398,6 +407,14 @@
       </header>
 
       <div class="note">Chi ha il link può leggere e scrivere: mandalo solo ai tuoi amici.</div>
+      <div id="announcement" role="status"></div>
+      <div id="adminBar" aria-label="Comandi del padrone di casa">
+        <button id="adminClear" type="button">🧹 Pulisci chat</button>
+        <button id="adminDeleteLast" type="button">🗑️ Cancella ultimo</button>
+        <button id="adminAnnounce" type="button">📣 Annuncio</button>
+        <button id="adminBlock" type="button">🚫 Blocca nome</button>
+        <button id="adminUnblock" type="button">✅ Sblocca nome</button>
+      </div>
 
       <main id="messages" aria-live="polite"></main>
 
@@ -412,6 +429,7 @@
       <div class="name-line">
         <span id="myNameLabel"></span>
         <button id="changeNameBtn" type="button">Cambia nome</button>
+        <button id="adminBtn" type="button" aria-label="Comandi del padrone di casa" title="Comandi">🔑</button>
       </div>
 
       <form class="composer" id="composer">
@@ -489,6 +507,20 @@
 
         /* ---------- Messaggi ---------- */
         var messages = [];           // {name, text, ts, id}
+        /* Comandi del padrone di casa */
+        var clearedAt = 0;           // messaggi prima di questo momento: nascosti
+        var deletedIds = {};         // id cancellati
+        var blockedNames = [];       // nomi bloccati (minuscolo)
+        var announcementEl = document.getElementById("announcement");
+        function isBlocked(name) {
+          return blockedNames.indexOf((name || "").trim().toLowerCase()) !== -1;
+        }
+        function applyFilters() {
+          messages = messages.filter(function (m) {
+            return m.ts > clearedAt && !deletedIds[m.id] && !isBlocked(m.name);
+          });
+          render(false);
+        }
         var seenInternal = {};       // id interno del mittente
         var seenNtfy = {};           // id ntfy
         var NAME_COLORS = ["#c2185b", "#1565c0", "#2e7d32", "#ef6c00", "#6a1b9a", "#00838f", "#ad1457", "#4527a0", "#00695c", "#d84315"];
@@ -578,6 +610,9 @@
         }
 
         function addMessage(m, forceScroll) {
+          if (m.ts && m.ts <= clearedAt) return false;
+          if (m.id && deletedIds[m.id]) return false;
+          if (isBlocked(m.name)) return false;
           if (!m || typeof m.name !== "string" || typeof m.text !== "string") return false;
           if (!m.name.trim() || !m.text.trim()) return false;
           if (typeof m.ts !== "number" || !isFinite(m.ts)) m.ts = Date.now();
@@ -700,8 +735,10 @@
               statusDot.classList.add("on");
               statusText.textContent = "Collegato ✅";
               client.subscribe(TOPIC + "/msg/+", { qos: 1 });
+              client.subscribe(TOPIC + "/control/+", { qos: 1 });
             });
             client.on("message", function (topic, payload) {
+              if (topic.indexOf("/control/") !== -1) { handleControl(topic, payload.toString()); return; }
               var parsed;
               try { parsed = JSON.parse(payload.toString()); } catch (e) { return; }
               if (!parsed || typeof parsed.name !== "string" || typeof parsed.text !== "string") return;
@@ -722,6 +759,30 @@
           }
           tryBroker();
         }
+        function handleControl(topic, text) {
+          var data;
+          try { data = JSON.parse(text); } catch (e) { return; }
+          var kind = topic.split("/control/")[1];
+          if (kind === "cleared" && data.ts > clearedAt) { clearedAt = data.ts; applyFilters(); }
+          else if (kind === "deleted" && data.ids) {
+            data.ids.forEach(function (id) { deletedIds[id] = true; });
+            applyFilters();
+          } else if (kind === "blocked" && data.names) {
+            blockedNames = data.names;
+            applyFilters();
+            if (isBlocked(myName)) showError("🚫 Il padrone di casa ti ha bloccato: non puoi scrivere in questa chat.");
+          } else if (kind === "announcement") {
+            if (data.text) { announcementEl.textContent = "📣 " + data.text; announcementEl.classList.add("show"); }
+            else { announcementEl.textContent = ""; announcementEl.classList.remove("show"); }
+          }
+        }
+        function publishControl(kind, data) {
+          var payload = JSON.stringify(data);
+          handleControl(TOPIC + "/control/" + kind, payload);
+          if (mqttClient && mqttReady) {
+            mqttClient.publish(TOPIC + "/control/" + kind, payload, { qos: 1, retain: true });
+          }
+        }
         function publishMqtt(msg, payload) {
           return new Promise(function (resolve, reject) {
             var attempts = 0;
@@ -735,7 +796,74 @@
               } else {
                 reject(new Error("mqtt non collegato"));
               }
-            })();
+      
+        /* ---------- Comandi del padrone di casa (parola segreta) ---------- */
+        var ADMIN_HASH = "12999968d589ede0f81e5c7f85c309967877c8b25bc310a6242ce32388e8462b";
+        var adminBar = document.getElementById("adminBar");
+        function sha256Hex(text) {
+          return crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)).then(function (buf) {
+            return Array.prototype.map.call(new Uint8Array(buf), function (b) {
+              return ("0" + b.toString(16)).slice(-2);
+            }).join("");
+          });
+        }
+        function showAdmin() { adminBar.classList.add("show"); }
+        try { if (sessionStorage.getItem("chatAmiciAdmin") === "1") showAdmin(); } catch (e) {}
+        document.getElementById("adminBtn").addEventListener("click", function () {
+          if (adminBar.classList.contains("show")) { adminBar.classList.remove("show"); return; }
+          var word = prompt("Scrivi la parola segreta del padrone di casa:");
+          if (!word) return;
+          sha256Hex(word.trim().toLowerCase()).then(function (hash) {
+            if (hash === ADMIN_HASH) {
+              try { sessionStorage.setItem("chatAmiciAdmin", "1"); } catch (e) {}
+              showAdmin();
+              showToast("👑 Comandi aperti, padrone di casa!");
+            } else {
+              showError("🔑 Parola segreta sbagliata.");
+            }
+          });
+        });
+        document.getElementById("adminClear").addEventListener("click", function () {
+          if (!confirm("Cancello TUTTI i messaggi per tutti?")) return;
+          messages.forEach(function (m) {
+            if (mqttClient && mqttReady) mqttClient.publish(TOPIC + "/msg/" + m.id, "", { qos: 1, retain: true });
+          });
+          publishControl("cleared", { ts: Date.now() });
+          showToast("🧹 Chat pulita!");
+        });
+        document.getElementById("adminDeleteLast").addEventListener("click", function () {
+          if (!messages.length) { showToast("Non ci sono messaggi da cancellare."); return; }
+          var last = messages[messages.length - 1];
+          if (!confirm("Cancello l'ultimo messaggio di " + last.name + "?")) return;
+          var ids = Object.keys(deletedIds); ids.push(last.id);
+          publishControl("deleted", { ids: ids, ts: Date.now() });
+          if (mqttClient && mqttReady) mqttClient.publish(TOPIC + "/msg/" + last.id, "", { qos: 1, retain: true });
+          showToast("🗑️ Messaggio cancellato.");
+        });
+        document.getElementById("adminAnnounce").addEventListener("click", function () {
+          var text = prompt("Scrivi l'annuncio che vedono tutti in alto (vuoto = togli l'annuncio):", "");
+          if (text === null) return;
+          publishControl("announcement", { text: text.trim().slice(0, 200), ts: Date.now() });
+          showToast(text.trim() ? "📣 Annuncio pubblicato!" : "Annuncio tolto.");
+        });
+        document.getElementById("adminBlock").addEventListener("click", function () {
+          var name = prompt("Scrivi il nome da bloccare:");
+          if (!name || !name.trim()) return;
+          var names = blockedNames.slice();
+          var key = name.trim().toLowerCase();
+          if (names.indexOf(key) === -1) names.push(key);
+          publishControl("blocked", { names: names, ts: Date.now() });
+          showToast("🚫 " + name.trim() + " bloccato.");
+        });
+        document.getElementById("adminUnblock").addEventListener("click", function () {
+          if (!blockedNames.length) { showToast("Nessun nome bloccato."); return; }
+          var name = prompt("Nomi bloccati: " + blockedNames.join(", ") + "\nScrivi il nome da sbloccare:");
+          if (!name || !name.trim()) return;
+          var key = name.trim().toLowerCase();
+          publishControl("blocked", { names: blockedNames.filter(function (n) { return n !== key; }), ts: Date.now() });
+          showToast("✅ " + name.trim() + " sbloccato.");
+        });
+      })();
           });
         }
 
@@ -772,6 +900,7 @@
           var text = (rawText || "").trim();
           if (!text) return;
           if (!myName) { showNameScreen(); return; }
+          if (isBlocked(myName)) { showError("🚫 Il padrone di casa ti ha bloccato: non puoi scrivere in questa chat."); return; }
           if (sending) return;
           sending = true;
           sendBtn.disabled = true;
