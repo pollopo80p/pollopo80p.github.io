@@ -394,6 +394,19 @@
       #adminBar button { flex:1 1 30%; min-height:52px; font-size:1.02rem; font-weight:700; border:none;
         border-radius:14px; background:#5e35b1; color:#fff; padding:10px 6px; }
       #adminBtn { background:none; border:none; font-size:1.3rem; padding:6px 10px; }
+
+      #askScreen { display:none; position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:50;
+        align-items:center; justify-content:center; padding:20px; }
+      #askScreen.show { display:flex; }
+      .ask-card { background:#fff; border-radius:22px; padding:24px 20px; width:100%; max-width:420px;
+        text-align:center; box-shadow:0 12px 40px rgba(0,0,0,.35); }
+      .ask-card p { font-size:1.2rem; font-weight:700; margin:0 0 16px; white-space:pre-line; }
+      .ask-card input { width:100%; box-sizing:border-box; font-size:1.25rem; padding:14px;
+        border:2px solid #b39ddb; border-radius:14px; margin-bottom:16px; text-align:center; }
+      .ask-row { display:flex; gap:10px; }
+      .ask-row button { flex:1; min-height:56px; font-size:1.15rem; font-weight:800; border:none; border-radius:14px; }
+      #askOk { background:#5e35b1; color:#fff; }
+      #askCancel { background:#eceff1; color:#37474f; }
     </style>
   </head>
   <body>
@@ -451,6 +464,17 @@
     </div>
 
     <div id="toast" role="status"></div>
+
+    <div id="askScreen">
+      <div class="ask-card">
+        <p id="askText"></p>
+        <input id="askInput" type="text" autocomplete="off" />
+        <div class="ask-row">
+          <button id="askCancel" type="button">Annulla</button>
+          <button id="askOk" type="button">OK ✅</button>
+        </div>
+      </div>
+    </div>
 
     <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
     <script>
@@ -797,6 +821,43 @@
                 reject(new Error("mqtt non collegato"));
               }
       
+
+        /* Finestra di domanda dentro la pagina (niente finestre del browser) */
+        var askScreen = document.getElementById("askScreen");
+        var askText = document.getElementById("askText");
+        var askInput = document.getElementById("askInput");
+        var askResolve = null;
+        function askClose(value) {
+          askScreen.classList.remove("show");
+          if (askResolve) { var r = askResolve; askResolve = null; r(value); }
+        }
+        document.getElementById("askOk").addEventListener("click", function () {
+          askClose(askInput.style.display === "none" ? true : askInput.value);
+        });
+        document.getElementById("askCancel").addEventListener("click", function () {
+          askClose(askInput.style.display === "none" ? false : null);
+        });
+        askInput.addEventListener("keydown", function (ev) {
+          if (ev.key === "Enter") { ev.preventDefault(); askClose(askInput.value); }
+        });
+        function askTextFn(question, initial) {
+          return new Promise(function (resolve) {
+            askResolve = resolve;
+            askText.textContent = question;
+            askInput.style.display = "block";
+            askInput.value = initial || "";
+            askScreen.classList.add("show");
+            setTimeout(function () { askInput.focus(); }, 60);
+          });
+        }
+        function askConfirmFn(question) {
+          return new Promise(function (resolve) {
+            askResolve = resolve;
+            askText.textContent = question;
+            askInput.style.display = "none";
+            askScreen.classList.add("show");
+          });
+        }
         /* ---------- Comandi del padrone di casa (parola segreta) ---------- */
         var ADMIN_HASH = "12999968d589ede0f81e5c7f85c309967877c8b25bc310a6242ce32388e8462b";
         var adminBar = document.getElementById("adminBar");
@@ -811,7 +872,7 @@
         try { if (sessionStorage.getItem("chatAmiciAdmin") === "1") showAdmin(); } catch (e) {}
         document.getElementById("adminBtn").addEventListener("click", function () {
           if (adminBar.classList.contains("show")) { adminBar.classList.remove("show"); return; }
-          var word = prompt("Scrivi la parola segreta del padrone di casa:");
+          askTextFn("Scrivi la parola segreta del padrone di casa:").then(function (word) {
           if (!word) return;
           sha256Hex(word.trim().toLowerCase()).then(function (hash) {
             if (hash === ADMIN_HASH) {
@@ -822,46 +883,54 @@
               showError("🔑 Parola segreta sbagliata.");
             }
           });
+          });
         });
         document.getElementById("adminClear").addEventListener("click", function () {
-          if (!confirm("Cancello TUTTI i messaggi per tutti?")) return;
+          askConfirmFn("Cancello TUTTI i messaggi per tutti?").then(function (ok) {
+          if (!ok) return;
           messages.forEach(function (m) {
             if (mqttClient && mqttReady) mqttClient.publish(TOPIC + "/msg/" + m.id, "", { qos: 1, retain: true });
           });
           publishControl("cleared", { ts: Date.now() });
           showToast("🧹 Chat pulita!");
+          });
         });
         document.getElementById("adminDeleteLast").addEventListener("click", function () {
           if (!messages.length) { showToast("Non ci sono messaggi da cancellare."); return; }
           var last = messages[messages.length - 1];
-          if (!confirm("Cancello l'ultimo messaggio di " + last.name + "?")) return;
+          askConfirmFn("Cancello l'ultimo messaggio di " + last.name + "?").then(function (ok) {
+          if (!ok) return;
           var ids = Object.keys(deletedIds); ids.push(last.id);
           publishControl("deleted", { ids: ids, ts: Date.now() });
           if (mqttClient && mqttReady) mqttClient.publish(TOPIC + "/msg/" + last.id, "", { qos: 1, retain: true });
           showToast("🗑️ Messaggio cancellato.");
+          });
         });
         document.getElementById("adminAnnounce").addEventListener("click", function () {
-          var text = prompt("Scrivi l'annuncio che vedono tutti in alto (vuoto = togli l'annuncio):", "");
+          askTextFn("Scrivi l'annuncio che vedono tutti in alto (vuoto = togli l'annuncio):").then(function (text) {
           if (text === null) return;
           publishControl("announcement", { text: text.trim().slice(0, 200), ts: Date.now() });
           showToast(text.trim() ? "📣 Annuncio pubblicato!" : "Annuncio tolto.");
+          });
         });
         document.getElementById("adminBlock").addEventListener("click", function () {
-          var name = prompt("Scrivi il nome da bloccare:");
+          askTextFn("Scrivi il nome da bloccare:").then(function (name) {
           if (!name || !name.trim()) return;
           var names = blockedNames.slice();
           var key = name.trim().toLowerCase();
           if (names.indexOf(key) === -1) names.push(key);
           publishControl("blocked", { names: names, ts: Date.now() });
           showToast("🚫 " + name.trim() + " bloccato.");
+          });
         });
         document.getElementById("adminUnblock").addEventListener("click", function () {
           if (!blockedNames.length) { showToast("Nessun nome bloccato."); return; }
-          var name = prompt("Nomi bloccati: " + blockedNames.join(", ") + "\nScrivi il nome da sbloccare:");
+          askTextFn("Nomi bloccati: " + blockedNames.join(", ") + "\nScrivi il nome da sbloccare:").then(function (name) {
           if (!name || !name.trim()) return;
           var key = name.trim().toLowerCase();
           publishControl("blocked", { names: blockedNames.filter(function (n) { return n !== key; }), ts: Date.now() });
           showToast("✅ " + name.trim() + " sbloccato.");
+          });
         });
       })();
           });
