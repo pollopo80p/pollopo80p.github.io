@@ -604,8 +604,8 @@
         var historyLoaded = false;
         var queued = [];
 
-        function loadHistory() {
-          fetch(BASE + "/json?poll=1&since=12h")
+        function pollMessages() {
+          return fetch(BASE + "/json?poll=1&since=12h&_=" + Date.now(), { cache: "no-store" })
             .then(function (res) {
               if (!res.ok) throw new Error("http " + res.status);
               return res.text();
@@ -618,7 +618,13 @@
                 try { ev = JSON.parse(line); } catch (e) { return; }
                 handleNtfyEvent(ev, false);
               });
-            })
+              statusDot.classList.add("on");
+              statusText.textContent = "Collegato ✅";
+            });
+        }
+
+        function loadHistory() {
+          pollMessages()
             .catch(function () { /* niente cronologia: la chat parte vuota, il tempo reale continua */ })
             .then(function () {
               historyLoaded = true;
@@ -656,6 +662,15 @@
         render(true);
         connectLive();
         loadHistory();
+        /* Controllo di riserva ogni 4 secondi: se il collegamento in tempo
+           reale si interrompe sul telefono, i messaggi arrivano comunque. */
+        setInterval(function () {
+          if (document.hidden) return;
+          pollMessages().catch(function () {});
+        }, 4000);
+        document.addEventListener("visibilitychange", function () {
+          if (!document.hidden) pollMessages().catch(function () {});
+        });
 
         /* ---------- Invio ---------- */
         function newId() {
@@ -684,10 +699,20 @@
           var msg = { name: myName, text: text, ts: Date.now(), id: newId() };
           addMessage(msg, true); /* lo vedo subito; l'eco dal server viene scartata per id */
 
-          fetch(BASE, { method: "POST", body: JSON.stringify(msg) })
-            .then(function (res) {
-              if (!res.ok) throw new Error("http " + res.status);
-            })
+          var payload = JSON.stringify(msg);
+          function tryPost() {
+            return fetch(BASE, { method: "POST", body: payload, cache: "no-store" })
+              .then(function (res) { if (!res.ok) throw new Error("http " + res.status); });
+          }
+          function tryGet() {
+            /* Via di riserva: alcuni telefoni/reti bloccano l'invio POST,
+               la richiesta GET semplice passa quasi sempre. */
+            return fetch(BASE + "/publish?message=" + encodeURIComponent(payload), { cache: "no-store" })
+              .then(function (res) { if (!res.ok) throw new Error("http " + res.status); });
+          }
+          tryGet()
+            .catch(tryPost)
+            .then(function () { setTimeout(function () { pollMessages().catch(function () {}); }, 800); })
             .catch(function () {
               /* Tolgo il fumetto non arrivato e rimetto il testo nella casella: non si perde niente */
               messages = messages.filter(function (m) { return m.id !== msg.id; });
