@@ -399,7 +399,7 @@
       #adminBar button { min-height:36px; font-size:.82rem; font-weight:700; border:none;
         border-radius:999px; background:rgba(94,53,177,.92); color:#fff; padding:7px 12px;
         box-shadow:0 2px 8px rgba(0,0,0,.25); }
-      #adminBtn { background:none; border:none; font-size:1.3rem; padding:6px 10px; }
+      #adminBtn { background:#5e35b1; color:#fff; border:none; border-radius:999px; font-size:.95rem; font-weight:800; padding:8px 14px; min-height:40px; }
 
       #askScreen { display:none; position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:50;
         align-items:center; justify-content:center; padding:20px; }
@@ -453,7 +453,7 @@
       <div class="name-line">
         <span id="myNameLabel"></span>
         <button id="changeNameBtn" type="button">Cambia nome</button>
-        <button id="adminBtn" type="button" aria-label="Comandi del padrone di casa" title="Comandi">🔑</button>
+        <button id="adminBtn" type="button" aria-label="Comandi del padrone di casa" title="Comandi">🔑 Comandi</button>
       </div>
 
       <form class="composer" id="composer">
@@ -881,14 +881,14 @@
           });
         }
         function showAdmin() { adminBar.classList.add("show"); }
-        try { if (sessionStorage.getItem("chatAmiciAdmin") === "1") showAdmin(); } catch (e) {}
+        try { if (localStorage.getItem("chatAmiciAdmin") === "1") showAdmin(); } catch (e) {}
         document.getElementById("adminBtn").addEventListener("click", function () {
           if (adminBar.classList.contains("show")) { adminBar.classList.remove("show"); return; }
           askTextFn("Scrivi la parola segreta del padrone di casa:").then(function (word) {
           if (!word) return;
           sha256Hex(word.trim().toLowerCase()).then(function (hash) {
             if (hash === ADMIN_HASH) {
-              try { sessionStorage.setItem("chatAmiciAdmin", "1"); } catch (e) {}
+              try { localStorage.setItem("chatAmiciAdmin", "1"); } catch (e) {}
               showAdmin();
               showToast("👑 Comandi aperti, padrone di casa!");
             } else {
