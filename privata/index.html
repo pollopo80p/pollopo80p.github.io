@@ -131,6 +131,23 @@
       .ask-row button { flex: 1; min-height: 56px; font-size: 1.15rem; font-weight: 800; border: none; border-radius: 14px; }
       #askOk { background: #5e35b1; color: #fff; }
       #askCancel { background: #eceff1; color: #37474f; }
+      #pwScreen { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 65; align-items: center; justify-content: center; padding: 16px; }
+      #pwScreen.show { display: flex; }
+      .pw-card { background: var(--panel); color: var(--ink); border-radius: 22px; padding: 22px 18px; width: 100%; max-width: 440px; max-height: 92dvh; overflow-y: auto; box-shadow: 0 12px 40px rgba(0,0,0,.35); }
+      .pw-card h2 { margin: 0 0 6px; font-size: 1.5rem; font-weight: 900; text-align: center; }
+      .pw-card p { font-size: 1.05rem; font-weight: 700; color: var(--muted); line-height: 1.4; margin: 0 0 14px; }
+      .pw-card label { display: block; font-size: 1.05rem; font-weight: 900; margin: 12px 0 6px; }
+      .pw-card input { width: 100%; box-sizing: border-box; font-family: inherit; font-size: 1.3rem; font-weight: 800; text-align: center; color: var(--ink); background: var(--chip); border: 3px solid var(--chip-border); border-radius: 14px; padding: 14px; min-height: 60px; }
+      .pw-big { font-size: 2.6rem; font-weight: 900; letter-spacing: .18em; text-align: center; background: var(--note-bg); color: var(--note-ink); border-radius: 16px; padding: 14px 8px; margin: 12px 0; overflow-wrap: anywhere; }
+      .pw-btn { width: 100%; min-height: 62px; border: none; border-radius: 16px; font-size: 1.25rem; font-weight: 900; padding: 14px; margin-top: 12px; }
+      #pwCreateBtn { background: var(--accent); color: #fff; }
+      #pwShareBtn { background: var(--invite); color: #fff; display: none; }
+      #pwCloseBtn { background: var(--chip); color: var(--ink); border: 2px solid var(--chip-border); }
+      .pw-item { display: flex; align-items: center; gap: 10px; background: var(--chip); border: 2px solid var(--chip-border); border-radius: 14px; padding: 10px 12px; margin-top: 8px; }
+      .pw-item .pw-who { flex: 1 1 auto; font-size: 1.15rem; font-weight: 900; overflow-wrap: anywhere; }
+      .pw-item .pw-when { font-size: .92rem; font-weight: 700; color: var(--muted); }
+      .pw-revoke { flex: none; min-height: 52px; min-width: 52px; border: none; border-radius: 12px; background: var(--danger-bg); color: var(--danger); font-size: 1.3rem; font-weight: 900; padding: 8px 12px; }
+      .pw-note { font-size: .95rem !important; margin-top: 14px !important; }
       #installBtn { display: block; width: calc(100% - 24px); margin: 10px 12px 0; min-height: 54px; font-size: 1.1rem; font-weight: 800; border: none; border-radius: 16px; background: #5e35b1; color: #fff; padding: 12px; }
     </style>
   </head>
@@ -163,6 +180,7 @@
         <button id="adminAnnounce" type="button">📣 Annuncio</button>
         <button id="adminBlock" type="button">🚫 Blocca</button>
         <button id="adminUnblock" type="button">✅ Sblocca</button>
+        <button id="adminPasswords" type="button">🔑 Password</button>
       </div>
 
       <main id="messages" aria-live="polite"></main>
@@ -203,6 +221,27 @@
     </div>
 
     <div id="toast" role="status"></div>
+
+    <div id="pwScreen" role="dialog" aria-label="Password per gli utenti">
+      <div class="pw-card">
+        <h2>🔑 Password degli utenti</h2>
+        <p>Crea una password per ogni persona: ognuno entra con la sua. Se la togli, quella persona non potrà più entrare con quella password.</p>
+        <label for="pwLabelInput">Nome della persona (per ricordarti tu)</label>
+        <input id="pwLabelInput" type="text" maxlength="30" placeholder="Esempio: Marco" autocomplete="off" />
+        <label for="pwCustomInput">Password (vuoto = la invento io, 6 cifre)</label>
+        <input id="pwCustomInput" type="text" maxlength="40" placeholder="Lascia vuoto oppure scrivila tu" autocomplete="off" />
+        <button id="pwCreateBtn" class="pw-btn" type="button">➕ Crea la password</button>
+        <div id="pwCreated" style="display:none">
+          <p style="margin-top:14px">Ecco la password da dare alla persona. Mandagliela subito: qui non resta scritta.</p>
+          <div class="pw-big" id="pwCreatedText"></div>
+          <button id="pwShareBtn" class="pw-btn" type="button">📤 Manda invito</button>
+        </div>
+        <label>Password create</label>
+        <div id="pwList"></div>
+        <p class="pw-note">⚠️ Togliere una password impedisce di entrare di nuovo con quella password. Chi è già dentro resta dentro finché non esce o ricarica la pagina. Per togliere del tutto una persona che è già entrata serve una chat nuova con una password nuova per tutti.</p>
+        <button id="pwCloseBtn" class="pw-btn" type="button">Chiudi</button>
+      </div>
+    </div>
 
     <div id="askScreen">
       <div class="ask-card">
@@ -283,6 +322,15 @@
             .then(function (base) {
               return crypto.subtle.deriveKey(
                 { name: "PBKDF2", salt: b64decode(KEY_SALT_B64), iterations: PBKDF2_ITERATIONS, hash: "SHA-256" },
+                base, { name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
+            });
+        }
+        /* Chiave per "avvolgere" la chiave della chat dentro una password personale */
+        function deriveWrapKey(password, saltBytes) {
+          return crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"])
+            .then(function (base) {
+              return crypto.subtle.deriveKey(
+                { name: "PBKDF2", salt: saltBytes, iterations: PBKDF2_ITERATIONS, hash: "SHA-256" },
                 base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
             });
         }
@@ -309,6 +357,7 @@
         var blockedNames = [];
         var seenIds = {};
         var pendingEncrypted = []; /* {topic, payload} arrivati prima dell'ingresso */
+        var invites = {}; /* id -> record invito (mai la password in chiaro) */
         var NAME_COLORS = ["#c2185b", "#1565c0", "#2e7d32", "#ef6c00", "#6a1b9a", "#00838f", "#ad1457", "#4527a0", "#00695c", "#d84315"];
 
         function isBlocked(name) { return blockedNames.indexOf((name || "").trim().toLowerCase()) !== -1; }
@@ -465,6 +514,7 @@
               client.subscribe(TOPIC + "/presence/+", { qos: 1 });
               client.subscribe(TOPIC + "/signal/" + myCid, { qos: 1 });
               client.subscribe(TOPIC + "/signal/all", { qos: 1 });
+              client.subscribe(TOPIC + "/invite/+", { qos: 1 });
               if (entered) sendPresence();
             });
             client.on("message", function (topic, payload) { handleMqtt(topic, payload.toString()); });
@@ -483,6 +533,19 @@
             try {
               var p = JSON.parse(payload);
               if (p && p.cid && typeof p.ts === "number") { presence[p.cid] = Math.max(presence[p.cid] || 0, p.ts); refreshPresence(); }
+            } catch (e) {}
+            return;
+          }
+          if (topic.indexOf("/invite/") !== -1) {
+            var inviteId = topic.split("/invite/")[1];
+            if (!payload) { delete invites[inviteId]; if (pwScreenOpen) renderPwList(); return; }
+            try {
+              var rec = JSON.parse(payload);
+              if (rec && rec.id === inviteId) {
+                /* Una revoca vince sempre su un vecchio record arrivato in ritardo */
+                if (!(invites[inviteId] && invites[inviteId].revoked && !rec.revoked)) invites[inviteId] = rec;
+                if (pwScreenOpen) renderPwList();
+              }
             } catch (e) {}
             return;
           }
@@ -569,16 +632,20 @@
             return;
           }
           enterBtn.disabled = true;
-          enterBtn.textContent = "Un momento… ⏳";
+          enterBtn.textContent = "Sto controllando… ⏳";
           sha256Hex(password).then(function (hash) {
-            if (hash !== ENTRY_HASH) { gateFail("🔒 Password sbagliata. Controllala e riprova."); return null; }
-            /* Aspetta un attimo per ricevere le presenze e contare chi c'e' gia' */
+            var isMain = (hash === ENTRY_HASH);
+            /* Aspetta un attimo: presenze (per contare chi c'e') e password personali */
             return new Promise(function (resolve) { setTimeout(resolve, 2500); }).then(function () {
               if (activeOthers() >= MAX_USERS) {
                 gateFail("👥 La chat è piena: ci sono già " + MAX_USERS + " persone dentro. Riprova tra un po'.");
                 return null;
               }
-              return deriveKey(password);
+              if (isMain) return deriveKey(password);
+              return tryInvitePasswords(password).then(function (key) {
+                if (!key) gateFail("🔒 Password sbagliata. Controllala e riprova.");
+                return key;
+              });
             });
           }).then(function (key) {
             if (!key) return;
@@ -821,6 +888,148 @@
             publishControl("blocked", { names: blockedNames.filter(function (n) { return n !== key; }), ts: Date.now() });
             showToast("✅ " + name.trim() + " sbloccato.");
           });
+        });
+
+        /* ---------- Password personali create dall'amministratore ----------
+           Ogni password personale "avvolge" (cifra) la chiave della chat.
+           Sul canale viaggia solo il record cifrato: mai la password,
+           mai la chiave in chiaro. Il nome della persona e' cifrato
+           con la chiave della chat, cosi' lo vede solo chi e' dentro. */
+        var pwScreen = document.getElementById("pwScreen");
+        var pwScreenOpen = false;
+        var lastCreatedPassword = "";
+
+        function activeInvites() {
+          return Object.keys(invites).map(function (id) { return invites[id]; })
+            .filter(function (r) { return r && !r.revoked && r.salt && r.iv && r.ct; })
+            .sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+        }
+        function tryInvitePasswords(password) {
+          var list = activeInvites().slice(0, 20);
+          var i = 0;
+          function next() {
+            if (i >= list.length) return Promise.resolve(null);
+            var rec = list[i++];
+            return deriveWrapKey(password, b64decode(rec.salt)).then(function (wrapKey) {
+              return crypto.subtle.decrypt({ name: "AES-GCM", iv: b64decode(rec.iv) }, wrapKey, b64decode(rec.ct));
+            }).then(function (rawKey) {
+              return crypto.subtle.importKey("raw", rawKey, { name: "AES-GCM" }, true, ["encrypt", "decrypt"]);
+            }).catch(function () { return next(); });
+          }
+          return next();
+        }
+        function renderPwList() {
+          var listEl = document.getElementById("pwList");
+          var list = activeInvites();
+          listEl.innerHTML = "";
+          if (!list.length) {
+            var empty = document.createElement("p");
+            empty.textContent = "Ancora nessuna password creata.";
+            listEl.appendChild(empty);
+            return;
+          }
+          list.forEach(function (rec) {
+            var item = document.createElement("div");
+            item.className = "pw-item";
+            var who = document.createElement("div");
+            who.className = "pw-who";
+            who.textContent = "…";
+            var when = document.createElement("div");
+            when.className = "pw-when";
+            when.textContent = rec.ts ? new Date(rec.ts).toLocaleDateString("it-IT", { day: "numeric", month: "long" }) : "";
+            who.appendChild(document.createElement("br"));
+            who.appendChild(when);
+            item.appendChild(who);
+            if (rec.label && cryptoKey) {
+              decryptJSON(JSON.stringify(rec.label)).then(function (data) {
+                who.firstChild.textContent = (data && data.label) ? data.label : "Senza nome";
+              }).catch(function () { who.firstChild.textContent = "Senza nome"; });
+            } else { who.firstChild.textContent = "Senza nome"; }
+            var revokeBtn = document.createElement("button");
+            revokeBtn.type = "button"; revokeBtn.className = "pw-revoke"; revokeBtn.textContent = "❌";
+            revokeBtn.setAttribute("aria-label", "Togli questa password");
+            revokeBtn.addEventListener("click", function () {
+              askConfirmFn("Tolgo questa password?\nLa persona non potrà più entrare con questa password.").then(function (ok) {
+                if (!ok) return;
+                var tomb = { v: 1, id: rec.id, revoked: true, ts: Date.now() };
+                invites[rec.id] = tomb;
+                renderPwList();
+                publishWithRetry(TOPIC + "/invite/" + rec.id, JSON.stringify(tomb), true)
+                  .then(function () { showToast("❌ Password tolta."); })
+                  .catch(function () { showError("⚠️ Non sono riuscito a togliere la password: controlla la connessione e riprova."); });
+              });
+            });
+            item.appendChild(revokeBtn);
+            listEl.appendChild(item);
+          });
+        }
+        function openPwScreen() {
+          pwScreenOpen = true;
+          document.getElementById("pwCreated").style.display = "none";
+          document.getElementById("pwShareBtn").style.display = "none";
+          lastCreatedPassword = "";
+          pwScreen.classList.add("show");
+          renderPwList();
+        }
+        function closePwScreen() { pwScreenOpen = false; pwScreen.classList.remove("show"); }
+        document.getElementById("adminPasswords").addEventListener("click", openPwScreen);
+        document.getElementById("pwCloseBtn").addEventListener("click", closePwScreen);
+        document.getElementById("pwCreateBtn").addEventListener("click", function () {
+          if (!entered || !cryptoKey) { showError("⚠️ Prima entra nella chat."); return; }
+          var label = document.getElementById("pwLabelInput").value.trim().slice(0, 30);
+          var custom = document.getElementById("pwCustomInput").value.trim().toLowerCase();
+          var password = custom;
+          if (!password) {
+            var digits = new Uint32Array(1);
+            crypto.getRandomValues(digits);
+            password = String(digits[0] % 1000000);
+            while (password.length < 6) password = "0" + password;
+          }
+          var btn = document.getElementById("pwCreateBtn");
+          btn.disabled = true; btn.textContent = "Un momento… ⏳";
+          var salt = crypto.getRandomValues(new Uint8Array(16));
+          var iv = crypto.getRandomValues(new Uint8Array(12));
+          var recId = newId();
+          Promise.all([
+            crypto.subtle.exportKey("raw", cryptoKey),
+            deriveWrapKey(password, salt),
+            encryptJSON({ label: label })
+          ]).then(function (parts) {
+            return crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, parts[1], parts[0]).then(function (ct) {
+              var rec = {
+                v: 1, id: recId, ts: Date.now(),
+                salt: b64encode(salt), iv: b64encode(iv), ct: b64encode(ct),
+                label: JSON.parse(parts[2])
+              };
+              invites[recId] = rec;
+              return publishWithRetry(TOPIC + "/invite/" + recId, JSON.stringify(rec), true);
+            });
+          }).then(function () {
+            lastCreatedPassword = password;
+            document.getElementById("pwCreatedText").textContent = password;
+            document.getElementById("pwCreated").style.display = "block";
+            document.getElementById("pwShareBtn").style.display = "block";
+            document.getElementById("pwLabelInput").value = "";
+            document.getElementById("pwCustomInput").value = "";
+            renderPwList();
+            showToast("🔑 Password creata!");
+          }).catch(function () {
+            showError("⚠️ Non sono riuscito a creare la password: controlla la connessione e riprova.");
+          }).then(function () {
+            btn.disabled = false; btn.textContent = "➕ Crea la password";
+          });
+        });
+        document.getElementById("pwShareBtn").addEventListener("click", function () {
+          if (!lastCreatedPassword) return;
+          var url = location.origin + location.pathname;
+          var text = "Ciao! Entra nella chat privata di Paolo 🔒\nTocca questo link: " + url +
+            "\nScrivi il tuo nome e questa password: " + lastCreatedPassword +
+            "\nNon devi scaricare niente. Ti aspetto lì! — Paolo";
+          if (navigator.share) { navigator.share({ title: "Chat privata di Paolo", text: text }).catch(function () {}); return; }
+          function copied() { showToast("Invito copiato ✅ Incollalo su WhatsApp a chi vuoi invitare"); }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(copied).catch(function () { showError("⚠️ Non riesco a copiare l'invito."); });
+          } else { showError("⚠️ Non riesco a copiare l'invito."); }
         });
 
         /* ---------- Invita (solo il link, MAI la password) ---------- */
