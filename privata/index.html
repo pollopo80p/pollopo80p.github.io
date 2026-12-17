@@ -109,6 +109,11 @@
       #enterBtn { width: 100%; margin-top: 20px; border: none; border-radius: 999px; background: var(--accent); color: #fff; font-size: 1.45rem; font-weight: 900; padding: 18px; min-height: 68px; box-shadow: var(--shadow); }
       #enterBtn:disabled { opacity: 0.55; }
       #gateError { display: none; color: var(--danger); font-size: 1.15rem; font-weight: 800; margin-top: 14px; line-height: 1.4; }
+      #savedEnterBtn { width: 100%; border: none; border-radius: 999px; background: #2e7d32; color: #fff; font-size: 1.5rem; font-weight: 900; padding: 20px; min-height: 72px; box-shadow: var(--shadow); }
+      #savedEnterBtn:disabled { opacity: 0.55; }
+      .saved-note { font-size: 1rem !important; margin: 10px 0 0 !important; }
+      #forgetBtn { background: none; border: none; color: var(--danger); font-size: 1.05rem; font-weight: 900; padding: 12px; min-height: 48px; text-decoration: underline; }
+      .saved-or { font-size: 1.05rem; font-weight: 800; color: var(--muted); margin: 14px 0 2px; }
       #toast { position: fixed; left: 50%; top: 84px; transform: translateX(-50%) translateY(-16px); background: #1c2422; color: #fff; font-size: 1.2rem; font-weight: 900; line-height: 1.35; padding: 16px 24px; border-radius: 24px; box-shadow: 0 4px 18px rgba(0,0,0,0.35); opacity: 0; pointer-events: none; transition: opacity 0.25s, transform 0.25s; z-index: 70; text-align: center; max-width: calc(100vw - 32px); }
       #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
       @media (max-width: 420px) {
@@ -211,6 +216,12 @@
         <div class="big">🔒</div>
         <h2>Chat privata</h2>
         <p>Scrivi il tuo nome e la password che ti ha dato Paolo, l'amministratore.</p>
+        <div id="savedBox" style="display:none">
+          <button id="savedEnterBtn" type="button">👑 Entra senza password</button>
+          <p class="saved-note">⚠️ Chi ha questo telefono può entrare senza password.</p>
+          <button id="forgetBtn" type="button">Dimentica questo telefono</button>
+          <div class="saved-or">oppure entra con la password:</div>
+        </div>
         <label for="nameInput">Il tuo nome</label>
         <input id="nameInput" type="text" maxlength="30" placeholder="Il tuo nome" autocomplete="name" />
         <label for="passInput">La password</label>
@@ -283,6 +294,9 @@
         var passInput = document.getElementById("passInput");
         var enterBtn = document.getElementById("enterBtn");
         var gateError = document.getElementById("gateError");
+        var savedBox = document.getElementById("savedBox");
+        var savedEnterBtn = document.getElementById("savedEnterBtn");
+        var forgetBtn = document.getElementById("forgetBtn");
         var myNameLabel = document.getElementById("myNameLabel");
         var toast = document.getElementById("toast");
         var announcementEl = document.getElementById("announcement");
@@ -615,12 +629,85 @@
         });
 
         /* ---------- Ingresso con password ---------- */
+        /* Telefono ricordato: dopo un ingresso riuscito, la chiave della chat
+           resta salvata SOLO su questo telefono (localStorage), così Paolo
+           rientra senza riscrivere la password. Chi ha il telefono entra. */
+        function savedKeyB64() {
+          try { return localStorage.getItem("chatPrivataChiave") || ""; } catch (e) { return ""; }
+        }
+        function refreshSavedBox() {
+          var has = !!savedKeyB64();
+          savedBox.style.display = has ? "block" : "none";
+          if (has) savedEnterBtn.textContent = myName ? "👑 Entra come " + myName : "👑 Entra senza password";
+        }
+        function rememberThisPhone(key) {
+          crypto.subtle.exportKey("raw", key).then(function (raw) {
+            try {
+              localStorage.setItem("chatPrivataChiave", b64encode(raw));
+              localStorage.setItem("chatPrivataNome", myName);
+            } catch (e) {}
+          }).catch(function () {});
+        }
         function gateFail(msg) {
           gateError.textContent = msg;
           gateError.style.display = "block";
           enterBtn.disabled = false;
           enterBtn.textContent = "Entra nella chat 🔓";
+          savedEnterBtn.disabled = false;
+          refreshSavedBox();
         }
+        function finishEnter(key, name) {
+          cryptoKey = key;
+          myName = name;
+          try { localStorage.setItem("chatPrivataNome", myName); } catch (e) {}
+          rememberThisPhone(key);
+          entered = true;
+          gateScreen.classList.remove("show");
+          passInput.value = "";
+          refreshNameLabel();
+          startPresence();
+          var queued = pendingEncrypted; pendingEncrypted = [];
+          queued.forEach(function (item) { handleEncrypted(item.topic, item.payload); });
+          render(true);
+          showToast("🔓 Benvenuto, " + myName + "!");
+          inputEl.focus();
+        }
+        function trySavedEnter() {
+          var name = (myName || nameInput.value.trim()).slice(0, 30);
+          gateError.style.display = "none";
+          if (!name) { gateFail("Scrivi prima il tuo nome 🙂"); nameInput.focus(); return; }
+          if (!window.crypto || !crypto.subtle) {
+            gateFail("⚠️ Questo telefono non supporta la cifratura. Prova con un browser aggiornato.");
+            return;
+          }
+          savedEnterBtn.disabled = true;
+          savedEnterBtn.textContent = "Sto entrando… ⏳";
+          /* Aspetta un attimo per contare chi c'è già (massimo 5) */
+          new Promise(function (resolve) { setTimeout(resolve, 2500); }).then(function () {
+            if (activeOthers() >= MAX_USERS) {
+              gateFail("👥 La chat è piena: ci sono già " + MAX_USERS + " persone dentro. Riprova tra un po'.");
+              return null;
+            }
+            return crypto.subtle.importKey("raw", b64decode(savedKeyB64()),
+              { name: "AES-GCM" }, true, ["encrypt", "decrypt"]);
+          }).then(function (key) {
+            if (key) finishEnter(key, name);
+          }).catch(function () {
+            try { localStorage.removeItem("chatPrivataChiave"); } catch (e) {}
+            gateFail("⚠️ L'ingresso salvato non va più bene. Entra con la password.");
+          });
+        }
+        savedEnterBtn.addEventListener("click", trySavedEnter);
+        forgetBtn.addEventListener("click", function () {
+          askConfirmFn("Vuoi dimenticare questo telefono? La prossima volta dovrai riscrivere la password per entrare.")
+            .then(function (yes) {
+              if (!yes) return;
+              try { localStorage.removeItem("chatPrivataChiave"); } catch (e) {}
+              refreshSavedBox();
+              showToast("Telefono dimenticato: ora serve la password 🔒");
+            });
+        });
+        refreshSavedBox();
         function tryEnter() {
           var name = nameInput.value.trim().slice(0, 30);
           var password = passInput.value.trim().toLowerCase();
@@ -649,19 +736,7 @@
             });
           }).then(function (key) {
             if (!key) return;
-            cryptoKey = key;
-            myName = name;
-            try { localStorage.setItem("chatPrivataNome", myName); } catch (e) {}
-            entered = true;
-            gateScreen.classList.remove("show");
-            passInput.value = "";
-            refreshNameLabel();
-            startPresence();
-            var queued = pendingEncrypted; pendingEncrypted = [];
-            queued.forEach(function (item) { handleEncrypted(item.topic, item.payload); });
-            render(true);
-            showToast("🔓 Benvenuto, " + myName + "!");
-            inputEl.focus();
+            finishEnter(key, name);
           }).catch(function () { gateFail("⚠️ Qualcosa è andato storto. Riprova."); });
         }
         enterBtn.addEventListener("click", tryEnter);
