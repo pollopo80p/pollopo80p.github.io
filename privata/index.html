@@ -1,0 +1,1030 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/png" href="icon-192.png" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <link rel="manifest" href="manifest.json" />
+    <meta name="theme-color" content="#5e35b1" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <title>Chat privata di Paolo 🔒</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #e7dfd3; --bg-dot: rgba(90, 70, 40, 0.08);
+        --bar: #4a2c82; --bar-text: #ffffff; --panel: #f6f1e7;
+        --ink: #1c2422; --muted: #5d6a66;
+        --bubble-other: #ffffff; --bubble-mine: #e3d7f7;
+        --chip: #ffffff; --chip-border: #cbbfa8;
+        --accent: #5e35b1; --accent-strong: #4a2c82; --invite: #25b558;
+        --danger: #b3261e; --danger-bg: #fdecea;
+        --note-bg: #e8def8; --note-ink: #311b5e;
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #14101d; --bg-dot: rgba(255, 255, 255, 0.045);
+          --bar: #2a1e45; --bar-text: #ece5f7; --panel: #1d1730;
+          --ink: #ece5f7; --muted: #b3a8cc;
+          --bubble-other: #2a2142; --bubble-mine: #4527a0;
+          --chip: #2a2142; --chip-border: #4a3a75;
+          --accent: #9575cd; --accent-strong: #b39ddb; --invite: #00a884;
+          --danger: #ffb4ab; --danger-bg: #3a2321;
+          --note-bg: #2a2142; --note-ink: #d1c4e9;
+          --shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body { margin: 0; font-family: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+      button { font-family: inherit; cursor: pointer; }
+      button:focus-visible, textarea:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+      .app { display: flex; flex-direction: column; height: 100dvh; max-width: 860px; margin: 0 auto; }
+      header { background: var(--bar); color: var(--bar-text); padding: 8px 14px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; box-shadow: var(--shadow); z-index: 3; }
+      .title-block { flex: 1 1 auto; min-width: 150px; }
+      h1 { margin: 0; font-size: 1.45rem; font-weight: 900; line-height: 1.15; }
+      .status { display: flex; align-items: center; gap: 7px; font-size: 1rem; font-weight: 700; opacity: 0.95; margin-top: 2px; flex-wrap: wrap; }
+      .dot { width: 13px; height: 13px; border-radius: 50%; background: #f5b301; flex: none; }
+      .dot.on { background: #37e08b; }
+      #inviteBtn { background: var(--invite); color: #fff; border: none; border-radius: 999px; font-size: 1.25rem; font-weight: 900; padding: 14px 22px; min-height: 56px; box-shadow: var(--shadow); }
+      #inviteBtn:active { transform: scale(0.97); }
+      .note { background: var(--note-bg); color: var(--note-ink); font-size: 0.98rem; font-weight: 700; line-height: 1.3; padding: 8px 14px; text-align: center; }
+      #videoBtn { display: block; width: calc(100% - 24px); margin: 10px 12px 0; min-height: 62px; font-size: 1.3rem; font-weight: 900; border: none; border-radius: 18px; background: #1565c0; color: #fff; padding: 14px; box-shadow: var(--shadow); }
+      #videoBtn.incall { background: var(--danger); }
+      #videoPanel { display: none; background: #100b1c; padding: 10px; }
+      #videoPanel.show { display: block; }
+      #videoGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+      .tile { position: relative; background: #241a3d; border-radius: 16px; overflow: hidden; aspect-ratio: 4 / 3; }
+      .tile video { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .tile .tileName { position: absolute; left: 8px; bottom: 8px; background: rgba(0,0,0,.65); color: #fff; font-size: 1rem; font-weight: 800; padding: 4px 12px; border-radius: 999px; }
+      .videoControls { display: flex; gap: 10px; margin-top: 10px; }
+      .videoControls button { flex: 1; min-height: 58px; font-size: 1.15rem; font-weight: 900; border: none; border-radius: 16px; background: #ece5f7; color: #311b5e; padding: 10px 6px; }
+      .videoControls button.off { background: #f5b301; color: #3a2a00; }
+      #hangupBtn { background: #b3261e; color: #fff; }
+      #messages { flex: 1 1 auto; overflow-y: auto; padding: 16px 12px 8px; background-image: radial-gradient(var(--bg-dot) 1.6px, transparent 1.7px); background-size: 22px 22px; -webkit-overflow-scrolling: touch; }
+      .empty { text-align: center; font-size: 1.35rem; font-weight: 800; color: var(--muted); margin: 26px 20px; line-height: 1.5; }
+      .empty .big { font-size: 2.6rem; display: block; margin-bottom: 10px; }
+      .row { display: flex; margin: 0 0 10px; }
+      .row.mine { justify-content: flex-end; }
+      .bubble { max-width: 84%; background: var(--bubble-other); border-radius: 18px; border-top-left-radius: 4px; padding: 10px 14px 8px; box-shadow: var(--shadow); }
+      .row.mine .bubble { background: var(--bubble-mine); border-radius: 18px; border-top-right-radius: 4px; }
+      .who { font-size: 1.1rem; font-weight: 900; line-height: 1.2; margin-bottom: 2px; overflow-wrap: anywhere; }
+      .text { font-size: 1.35rem; font-weight: 600; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; }
+      .text.only-emoji { font-size: 3rem; line-height: 1.15; }
+      .meta { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+      .time { font-size: 0.95rem; font-weight: 700; color: var(--muted); }
+      .speakBtn { border: none; background: rgba(127, 127, 127, 0.16); border-radius: 999px; font-size: 1.25rem; min-width: 44px; min-height: 44px; padding: 4px 10px; line-height: 1; }
+      .quick { background: var(--panel); padding: 8px 10px 2px; }
+      .quick-label { font-size: 1rem; font-weight: 900; color: var(--muted); margin: 2px 4px 6px; }
+      .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+      .chip { background: var(--chip); color: var(--ink); border: 2px solid var(--chip-border); border-radius: 999px; font-size: 1.08rem; font-weight: 800; padding: 8px 14px; min-height: 44px; }
+      .chip:active { transform: scale(0.96); background: var(--bubble-mine); }
+      .emojis { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 0 6px; }
+      .emojiBtn { background: none; border: none; font-size: 1.85rem; line-height: 1; min-width: 48px; min-height: 48px; border-radius: 14px; padding: 4px; }
+      #errorBar { display: none; background: var(--danger-bg); color: var(--danger); font-size: 1.15rem; font-weight: 800; line-height: 1.35; padding: 12px 16px; text-align: center; }
+      #errorBar.show { display: block; }
+      .composer { background: var(--panel); display: flex; align-items: flex-end; gap: 8px; padding: 8px 10px calc(10px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); }
+      #micBtn { flex: none; width: 60px; height: 60px; border-radius: 50%; background: var(--chip); border: 2px solid var(--chip-border); font-size: 1.7rem; line-height: 1; }
+      #micBtn.listening { background: var(--danger); color: #fff; animation: pulse 1s infinite; }
+      @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+      @media (prefers-reduced-motion: reduce) { #micBtn.listening { animation: none; } }
+      #input { flex: 1 1 auto; font-family: inherit; font-size: 1.3rem; font-weight: 600; color: var(--ink); background: var(--chip); border: 2px solid var(--chip-border); border-radius: 26px; padding: 14px 18px; min-height: 60px; max-height: 140px; resize: none; }
+      #sendBtn { flex: none; min-height: 60px; border: none; border-radius: 999px; background: var(--accent); color: #fff; font-size: 1.3rem; font-weight: 900; padding: 12px 22px; box-shadow: var(--shadow); }
+      #sendBtn:disabled { opacity: 0.55; }
+      .name-line { background: var(--panel); padding: 0 14px 6px; font-size: 1rem; font-weight: 700; color: var(--muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      #changeNameBtn { background: none; border: none; color: var(--accent-strong); font-size: 1rem; font-weight: 900; padding: 8px 6px; min-height: 40px; text-decoration: underline; }
+      #gateScreen { position: fixed; inset: 0; z-index: 60; background: var(--bg); display: none; align-items: center; justify-content: center; padding: 20px; overflow-y: auto; }
+      #gateScreen.show { display: flex; }
+      .gate-card { background: var(--panel); border-radius: 24px; box-shadow: var(--shadow); padding: 32px 26px; width: 100%; max-width: 440px; text-align: center; }
+      .gate-card .big { font-size: 3.4rem; }
+      .gate-card h2 { font-size: 1.9rem; font-weight: 900; margin: 10px 0 6px; }
+      .gate-card p { font-size: 1.2rem; font-weight: 700; color: var(--muted); margin: 0 0 20px; line-height: 1.4; }
+      .gate-card label { display: block; text-align: left; font-size: 1.1rem; font-weight: 900; margin: 14px 0 6px; }
+      .gate-card input { width: 100%; font-family: inherit; font-size: 1.5rem; font-weight: 800; text-align: center; color: var(--ink); background: var(--chip); border: 3px solid var(--chip-border); border-radius: 16px; padding: 16px; min-height: 64px; }
+      #enterBtn { width: 100%; margin-top: 20px; border: none; border-radius: 999px; background: var(--accent); color: #fff; font-size: 1.45rem; font-weight: 900; padding: 18px; min-height: 68px; box-shadow: var(--shadow); }
+      #enterBtn:disabled { opacity: 0.55; }
+      #gateError { display: none; color: var(--danger); font-size: 1.15rem; font-weight: 800; margin-top: 14px; line-height: 1.4; }
+      #toast { position: fixed; left: 50%; top: 84px; transform: translateX(-50%) translateY(-16px); background: #1c2422; color: #fff; font-size: 1.2rem; font-weight: 900; line-height: 1.35; padding: 16px 24px; border-radius: 24px; box-shadow: 0 4px 18px rgba(0,0,0,0.35); opacity: 0; pointer-events: none; transition: opacity 0.25s, transform 0.25s; z-index: 70; text-align: center; max-width: calc(100vw - 32px); }
+      #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+      @media (max-width: 420px) {
+        h1 { font-size: 1.18rem; } header { flex-wrap: nowrap; } .title-block { min-width: 0; }
+        #inviteBtn { font-size: 1.08rem; padding: 12px 16px; min-height: 52px; flex: none; }
+        .text { font-size: 1.28rem; } #sendBtn { padding: 12px 16px; }
+      }
+      #announcement { display: none; background: #fff3cd; color: #664d03; font-size: 1.15rem; font-weight: 700; padding: 12px 16px; text-align: center; border-bottom: 2px solid #ffecb5; }
+      #announcement.show { display: block; }
+      #adminBar { display: none; position: fixed; top: 74px; right: 8px; z-index: 40; flex-direction: column; align-items: flex-end; gap: 6px; }
+      #adminBar.show { display: flex; }
+      #adminBar button { min-height: 36px; font-size: .82rem; font-weight: 700; border: none; border-radius: 999px; background: rgba(94,53,177,.92); color: #fff; padding: 7px 12px; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+      #adminBtn { background: #5e35b1; color: #fff; border: none; border-radius: 999px; font-size: .95rem; font-weight: 800; padding: 8px 14px; min-height: 40px; }
+      #askScreen { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 80; align-items: center; justify-content: center; padding: 20px; }
+      #askScreen.show { display: flex; }
+      .ask-card { background: #fff; color: #1c2422; border-radius: 22px; padding: 24px 20px; width: 100%; max-width: 420px; text-align: center; box-shadow: 0 12px 40px rgba(0,0,0,.35); }
+      .ask-card p { font-size: 1.2rem; font-weight: 700; margin: 0 0 16px; white-space: pre-line; }
+      .ask-card input { width: 100%; box-sizing: border-box; font-size: 1.25rem; padding: 14px; border: 2px solid #b39ddb; border-radius: 14px; margin-bottom: 16px; text-align: center; }
+      .ask-row { display: flex; gap: 10px; }
+      .ask-row button { flex: 1; min-height: 56px; font-size: 1.15rem; font-weight: 800; border: none; border-radius: 14px; }
+      #askOk { background: #5e35b1; color: #fff; }
+      #askCancel { background: #eceff1; color: #37474f; }
+      #installBtn { display: block; width: calc(100% - 24px); margin: 10px 12px 0; min-height: 54px; font-size: 1.1rem; font-weight: 800; border: none; border-radius: 16px; background: #5e35b1; color: #fff; padding: 12px; }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <header>
+        <div class="title-block">
+          <h1>🔒 Chat privata di Paolo</h1>
+          <div class="status"><span class="dot" id="statusDot"></span><span id="statusText">Mi collego…</span><span id="presenceText"></span></div>
+        </div>
+        <button id="inviteBtn" type="button">➕ Invita</button>
+      </header>
+
+      <div class="note">🔐 I messaggi sono criptati: li può leggere solo chi ha la password. Chi ha link e password può entrare (massimo 5 persone).</div>
+      <div id="announcement" role="status"></div>
+
+      <button id="videoBtn" type="button">📹 Videochiamata</button>
+      <section id="videoPanel" aria-label="Videochiamata">
+        <div id="videoGrid"></div>
+        <div class="videoControls">
+          <button id="muteBtn" type="button">🎤 Microfono</button>
+          <button id="camBtn" type="button">📷 Telecamera</button>
+          <button id="hangupBtn" type="button">📞 Chiudi</button>
+        </div>
+      </section>
+
+      <div id="adminBar" aria-label="Comandi dell'amministratore">
+        <button id="adminClear" type="button">🧹 Pulisci</button>
+        <button id="adminDeleteLast" type="button">🗑️ Cancella</button>
+        <button id="adminAnnounce" type="button">📣 Annuncio</button>
+        <button id="adminBlock" type="button">🚫 Blocca</button>
+        <button id="adminUnblock" type="button">✅ Sblocca</button>
+      </div>
+
+      <main id="messages" aria-live="polite"></main>
+      <div id="errorBar" role="alert"></div>
+
+      <section class="quick" aria-label="Frasi pronte">
+        <div class="quick-label">Tocca una frase per inviarla 👇</div>
+        <div class="chips" id="chips"></div>
+        <div class="emojis" id="emojis" aria-label="Faccine"></div>
+      </section>
+
+      <button id="installBtn" type="button">📱 Metti l'icona sul telefono</button>
+      <div class="name-line">
+        <span id="myNameLabel"></span>
+        <button id="changeNameBtn" type="button">Cambia nome</button>
+        <button id="adminBtn" type="button" aria-label="Comandi dell'amministratore" title="Comandi">🔑 Comandi</button>
+      </div>
+
+      <form class="composer" id="composer">
+        <button id="micBtn" type="button" aria-label="Detta il messaggio con la voce" title="Parla e io scrivo">🎤</button>
+        <textarea id="input" rows="1" placeholder="Scrivi qui…" aria-label="Scrivi il messaggio" autocomplete="off"></textarea>
+        <button id="sendBtn" type="submit">Invia ➤</button>
+      </form>
+    </div>
+
+    <div id="gateScreen" class="show">
+      <div class="gate-card">
+        <div class="big">🔒</div>
+        <h2>Chat privata</h2>
+        <p>Scrivi il tuo nome e la password che ti ha dato Paolo, l'amministratore.</p>
+        <label for="nameInput">Il tuo nome</label>
+        <input id="nameInput" type="text" maxlength="30" placeholder="Il tuo nome" autocomplete="name" />
+        <label for="passInput">La password</label>
+        <input id="passInput" type="password" placeholder="Password" autocomplete="current-password" />
+        <button id="enterBtn" type="button">Entra nella chat 🔓</button>
+        <div id="gateError" role="alert"></div>
+      </div>
+    </div>
+
+    <div id="toast" role="status"></div>
+
+    <div id="askScreen">
+      <div class="ask-card">
+        <p id="askText"></p>
+        <input id="askInput" type="text" autocomplete="off" />
+        <div class="ask-row">
+          <button id="askCancel" type="button">Annulla</button>
+          <button id="askOk" type="button">OK ✅</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+    <script>
+      (function () {
+        "use strict";
+
+        /* ===== Chat privata criptata =====
+           I messaggi viaggiano cifrati (AES-GCM). La chiave nasce dalla
+           password d'ingresso (PBKDF2 + sale qui sotto): la password NON
+           e' scritta in questa pagina, c'e' solo la sua impronta. */
+        var TOPIC = "paolo-chat-privata-380f1ca09f09342f822073604f6e2bf8";
+        var ENTRY_HASH = "3f6a5c6eac7fc0622f04c21e084630338de8ae816b883dd8b0329758281e2a7d";
+        var KEY_SALT_B64 = "0EiJVe5/ESU6hVG1btxeQA==";
+        var PBKDF2_ITERATIONS = 150000;
+        var MAX_USERS = 5;
+        var ADMIN_HASH = "12999968d589ede0f81e5c7f85c309967877c8b25bc310a6242ce32388e8462b";
+
+        var messagesEl = document.getElementById("messages");
+        var inputEl = document.getElementById("input");
+        var sendBtn = document.getElementById("sendBtn");
+        var micBtn = document.getElementById("micBtn");
+        var errorBar = document.getElementById("errorBar");
+        var statusDot = document.getElementById("statusDot");
+        var statusText = document.getElementById("statusText");
+        var presenceText = document.getElementById("presenceText");
+        var gateScreen = document.getElementById("gateScreen");
+        var nameInput = document.getElementById("nameInput");
+        var passInput = document.getElementById("passInput");
+        var enterBtn = document.getElementById("enterBtn");
+        var gateError = document.getElementById("gateError");
+        var myNameLabel = document.getElementById("myNameLabel");
+        var toast = document.getElementById("toast");
+        var announcementEl = document.getElementById("announcement");
+
+        /* ---------- Identita' di questo telefono ---------- */
+        var myCid = "";
+        try { myCid = localStorage.getItem("chatPrivataCid") || ""; } catch (e) {}
+        if (!myCid) {
+          myCid = "c" + Math.random().toString(16).slice(2, 12) + Date.now().toString(16);
+          try { localStorage.setItem("chatPrivataCid", myCid); } catch (e) {}
+        }
+        var myName = "";
+        try { myName = (localStorage.getItem("chatPrivataNome") || "").trim(); } catch (e) {}
+        nameInput.value = myName;
+
+        /* ---------- Cifratura ---------- */
+        var cryptoKey = null;
+        function b64encode(buf) {
+          var bytes = new Uint8Array(buf), s = "";
+          for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+          return btoa(s);
+        }
+        function b64decode(str) {
+          var s = atob(str), bytes = new Uint8Array(s.length);
+          for (var i = 0; i < s.length; i++) bytes[i] = s.charCodeAt(i);
+          return bytes;
+        }
+        function sha256Hex(text) {
+          return crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)).then(function (buf) {
+            return Array.prototype.map.call(new Uint8Array(buf), function (b) {
+              return ("0" + b.toString(16)).slice(-2);
+            }).join("");
+          });
+        }
+        function deriveKey(password) {
+          return crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"])
+            .then(function (base) {
+              return crypto.subtle.deriveKey(
+                { name: "PBKDF2", salt: b64decode(KEY_SALT_B64), iterations: PBKDF2_ITERATIONS, hash: "SHA-256" },
+                base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+            });
+        }
+        function encryptJSON(obj) {
+          var iv = crypto.getRandomValues(new Uint8Array(12));
+          return crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, cryptoKey,
+            new TextEncoder().encode(JSON.stringify(obj))).then(function (ct) {
+              return JSON.stringify({ v: 1, iv: b64encode(iv), ct: b64encode(ct) });
+            });
+        }
+        function decryptJSON(payload) {
+          var env;
+          try { env = JSON.parse(payload); } catch (e) { return Promise.reject(e); }
+          if (!env || env.v !== 1 || !env.iv || !env.ct) return Promise.reject(new Error("formato"));
+          return crypto.subtle.decrypt({ name: "AES-GCM", iv: b64decode(env.iv) }, cryptoKey, b64decode(env.ct))
+            .then(function (buf) { return JSON.parse(new TextDecoder().decode(buf)); });
+        }
+
+        /* ---------- Stato chat ---------- */
+        var entered = false;
+        var messages = [];
+        var clearedAt = 0;
+        var deletedIds = {};
+        var blockedNames = [];
+        var seenIds = {};
+        var pendingEncrypted = []; /* {topic, payload} arrivati prima dell'ingresso */
+        var NAME_COLORS = ["#c2185b", "#1565c0", "#2e7d32", "#ef6c00", "#6a1b9a", "#00838f", "#ad1457", "#4527a0", "#00695c", "#d84315"];
+
+        function isBlocked(name) { return blockedNames.indexOf((name || "").trim().toLowerCase()) !== -1; }
+        function colorFor(name) {
+          var h = 0;
+          for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+          return NAME_COLORS[h % NAME_COLORS.length];
+        }
+        function isMine(m) { return myName && m.name.trim().toLowerCase() === myName.trim().toLowerCase(); }
+        function formatTime(ts) {
+          var d = new Date(ts), now = new Date();
+          var time = d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+          var sameDay = d.getDate() === now.getDate() && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+          if (sameDay) return "oggi " + time;
+          return d.toLocaleDateString("it-IT", { day: "numeric", month: "short" }) + " " + time;
+        }
+        function isOnlyEmoji(text) {
+          var t = text.trim();
+          if (!t || t.length > 12) return false;
+          try { return /^[\p{Extended_Pictographic}\uFE0F\u200D\s]+$/u.test(t); } catch (e) { return false; }
+        }
+        function nearBottom() { return messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 160; }
+        function scrollToBottom() { messagesEl.scrollTop = messagesEl.scrollHeight; }
+
+        function render(forceScroll) {
+          var stick = forceScroll || nearBottom();
+          messagesEl.innerHTML = "";
+          if (!messages.length) {
+            var empty = document.createElement("div");
+            empty.className = "empty";
+            var big = document.createElement("span");
+            big.className = "big"; big.textContent = "🔒";
+            empty.appendChild(big);
+            empty.appendChild(document.createTextNode("Ancora nessun messaggio."));
+            empty.appendChild(document.createElement("br"));
+            empty.appendChild(document.createTextNode("Scrivi tu il primo, oppure tocca una frase qui sotto! 👇"));
+            messagesEl.appendChild(empty);
+            return;
+          }
+          messages.forEach(function (m) {
+            var row = document.createElement("div");
+            row.className = "row" + (isMine(m) ? " mine" : "");
+            var bubble = document.createElement("div");
+            bubble.className = "bubble";
+            var who = document.createElement("div");
+            who.className = "who"; who.style.color = colorFor(m.name);
+            who.textContent = isMine(m) ? m.name + " (tu)" : m.name;
+            bubble.appendChild(who);
+            var text = document.createElement("div");
+            text.className = "text" + (isOnlyEmoji(m.text) ? " only-emoji" : "");
+            text.textContent = m.text;
+            bubble.appendChild(text);
+            var meta = document.createElement("div");
+            meta.className = "meta";
+            var time = document.createElement("span");
+            time.className = "time"; time.textContent = formatTime(m.ts);
+            meta.appendChild(time);
+            var speak = document.createElement("button");
+            speak.type = "button"; speak.className = "speakBtn"; speak.textContent = "🔊";
+            speak.setAttribute("aria-label", "Ascolta il messaggio di " + m.name);
+            speak.title = "Ascolta";
+            speak.addEventListener("click", function () { speakMessage(m); });
+            meta.appendChild(speak);
+            bubble.appendChild(meta);
+            row.appendChild(bubble);
+            messagesEl.appendChild(row);
+          });
+          if (stick) scrollToBottom();
+        }
+
+        function applyFilters() {
+          messages = messages.filter(function (m) {
+            return m.ts > clearedAt && !deletedIds[m.id] && !isBlocked(m.name);
+          });
+          render(false);
+        }
+        function addMessage(m, forceScroll) {
+          if (!m || typeof m.name !== "string" || typeof m.text !== "string") return false;
+          if (!m.name.trim() || !m.text.trim()) return false;
+          if (typeof m.ts !== "number" || !isFinite(m.ts)) m.ts = Date.now();
+          if (Date.now() - m.ts > 30 * 24 * 3600 * 1000) return false;
+          if (m.ts <= clearedAt) return false;
+          if (m.id && deletedIds[m.id]) return false;
+          if (isBlocked(m.name)) return false;
+          if (m.id && seenIds[m.id]) return false;
+          if (m.id) seenIds[m.id] = true;
+          messages.push({ name: m.name.slice(0, 30), text: m.text.slice(0, 2000), ts: m.ts, id: m.id || "" });
+          messages.sort(function (a, b) { return a.ts - b.ts; });
+          render(forceScroll);
+          return true;
+        }
+
+        /* ---------- Errori e avvisi ---------- */
+        var errorTimer = null;
+        function showError(msg) {
+          errorBar.textContent = msg;
+          errorBar.classList.add("show");
+          clearTimeout(errorTimer);
+          errorTimer = setTimeout(function () { errorBar.classList.remove("show"); }, 8000);
+        }
+        function hideError() { errorBar.classList.remove("show"); }
+        var toastTimer = null;
+        function showToast(msg) {
+          toast.textContent = msg;
+          toast.classList.add("show");
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(function () { toast.classList.remove("show"); }, 3200);
+        }
+
+        /* ---------- MQTT: due server, pubblico su entrambi ---------- */
+        var mqttClients = [];
+        var presence = {}; /* cid -> ultimo battito (ms) */
+        function mqttAnyReady() { return mqttClients.some(function (c) { return c.ready; }); }
+        function publishAll(topic, payload, retain, done) {
+          var ready = mqttClients.filter(function (c) { return c.ready; });
+          if (!ready.length) { if (done) done(new Error("non collegato")); return; }
+          var finished = false;
+          ready.forEach(function (c) {
+            c.client.publish(topic, payload, { qos: 1, retain: !!retain }, function (err) {
+              if (done && !finished) { finished = true; done(err || null); }
+            });
+          });
+        }
+        function publishWithRetry(topic, payload, retain) {
+          return new Promise(function (resolve, reject) {
+            var attempts = 0;
+            (function attempt() {
+              if (mqttAnyReady()) {
+                publishAll(topic, payload, retain, function (err) { err ? reject(err) : resolve(); });
+              } else if (++attempts <= 30) { setTimeout(attempt, 300); }
+              else reject(new Error("mqtt non collegato"));
+            })();
+          });
+        }
+        var MQTT_BROKERS = ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt"];
+        function connectMqtt() {
+          if (!window.mqtt) { statusText.textContent = "Collegamento non riuscito"; return; }
+          MQTT_BROKERS.forEach(function (url) {
+            var entry = { client: null, ready: false };
+            try {
+              entry.client = mqtt.connect(url, {
+                clientId: "paolo-privata-" + Math.random().toString(16).slice(2, 10),
+                clean: true, connectTimeout: 6000, reconnectPeriod: 3000
+              });
+            } catch (e) { return; }
+            mqttClients.push(entry);
+            var client = entry.client;
+            client.on("connect", function () {
+              entry.ready = true;
+              statusDot.classList.add("on");
+              statusText.textContent = "Collegato ✅";
+              client.subscribe(TOPIC + "/msg/+", { qos: 1 });
+              client.subscribe(TOPIC + "/control/+", { qos: 1 });
+              client.subscribe(TOPIC + "/presence/+", { qos: 1 });
+              client.subscribe(TOPIC + "/signal/" + myCid, { qos: 1 });
+              client.subscribe(TOPIC + "/signal/all", { qos: 1 });
+              if (entered) sendPresence();
+            });
+            client.on("message", function (topic, payload) { handleMqtt(topic, payload.toString()); });
+            client.on("offline", function () { entry.ready = false; refreshStatus(); });
+            client.on("error", function () { entry.ready = false; refreshStatus(); });
+          });
+        }
+        function refreshStatus() {
+          if (mqttAnyReady()) { statusDot.classList.add("on"); statusText.textContent = "Collegato ✅"; }
+          else { statusDot.classList.remove("on"); statusText.textContent = "Mi ricollego…"; }
+        }
+
+        function handleMqtt(topic, payload) {
+          if (topic.indexOf("/presence/") !== -1) {
+            if (!payload) { delete presence[topic.split("/presence/")[1]]; refreshPresence(); return; }
+            try {
+              var p = JSON.parse(payload);
+              if (p && p.cid && typeof p.ts === "number") { presence[p.cid] = Math.max(presence[p.cid] || 0, p.ts); refreshPresence(); }
+            } catch (e) {}
+            return;
+          }
+          if (!payload) return;
+          if (!entered || !cryptoKey) { pendingEncrypted.push({ topic: topic, payload: payload }); return; }
+          handleEncrypted(topic, payload);
+        }
+        function handleEncrypted(topic, payload) {
+          decryptJSON(payload).then(function (data) {
+            if (topic.indexOf("/msg/") !== -1) { addMessage(data, false); }
+            else if (topic.indexOf("/control/") !== -1) { applyControl(topic.split("/control/")[1], data); }
+            else if (topic.indexOf("/signal/") !== -1) { handleSignal(data); }
+          }).catch(function () { /* non decifrabile: ignora */ });
+        }
+        function applyControl(kind, data) {
+          if (!data) return;
+          if (kind === "cleared" && data.ts > clearedAt) { clearedAt = data.ts; applyFilters(); }
+          else if (kind === "deleted" && data.ids) {
+            data.ids.forEach(function (id) { deletedIds[id] = true; });
+            applyFilters();
+          } else if (kind === "blocked" && data.names) {
+            blockedNames = data.names;
+            applyFilters();
+            if (entered && isBlocked(myName)) showError("🚫 L'amministratore ti ha bloccato: non puoi scrivere in questa chat.");
+          } else if (kind === "announcement") {
+            if (data.text) { announcementEl.textContent = "📣 " + data.text; announcementEl.classList.add("show"); }
+            else { announcementEl.textContent = ""; announcementEl.classList.remove("show"); }
+          }
+        }
+        function publishControl(kind, data) {
+          applyControl(kind, data);
+          encryptJSON(data).then(function (payload) {
+            return publishWithRetry(TOPIC + "/control/" + kind, payload, true);
+          }).catch(function () { showError("⚠️ Comando non inviato: controlla la connessione."); });
+        }
+
+        /* ---------- Presenza: massimo 5 persone ---------- */
+        function activeOthers() {
+          var now = Date.now(), n = 0;
+          Object.keys(presence).forEach(function (cid) {
+            if (cid !== myCid && now - presence[cid] < 30000) n++;
+          });
+          return n;
+        }
+        function refreshPresence() {
+          if (!entered) { presenceText.textContent = ""; return; }
+          var total = Math.min(activeOthers() + 1, MAX_USERS);
+          presenceText.textContent = "· 👥 " + total + "/" + MAX_USERS + " dentro";
+        }
+        function sendPresence() {
+          publishAll(TOPIC + "/presence/" + myCid,
+            JSON.stringify({ cid: myCid, ts: Date.now() }), true);
+          presence[myCid] = Date.now();
+          refreshPresence();
+        }
+        var presenceTimer = null;
+        function startPresence() {
+          sendPresence();
+          clearInterval(presenceTimer);
+          presenceTimer = setInterval(function () { sendPresence(); refreshPresence(); }, 10000);
+        }
+        window.addEventListener("beforeunload", function () {
+          if (entered) publishAll(TOPIC + "/presence/" + myCid, "", true);
+        });
+        document.addEventListener("visibilitychange", function () {
+          if (!document.hidden && entered) sendPresence();
+        });
+
+        /* ---------- Ingresso con password ---------- */
+        function gateFail(msg) {
+          gateError.textContent = msg;
+          gateError.style.display = "block";
+          enterBtn.disabled = false;
+          enterBtn.textContent = "Entra nella chat 🔓";
+        }
+        function tryEnter() {
+          var name = nameInput.value.trim().slice(0, 30);
+          var password = passInput.value.trim().toLowerCase();
+          gateError.style.display = "none";
+          if (!name) { gateFail("Scrivi prima il tuo nome 🙂"); nameInput.focus(); return; }
+          if (!password) { gateFail("Scrivi la password che ti ha dato Paolo 🔑"); passInput.focus(); return; }
+          if (!window.crypto || !crypto.subtle) {
+            gateFail("⚠️ Questo telefono non supporta la cifratura. Prova con un browser aggiornato.");
+            return;
+          }
+          enterBtn.disabled = true;
+          enterBtn.textContent = "Un momento… ⏳";
+          sha256Hex(password).then(function (hash) {
+            if (hash !== ENTRY_HASH) { gateFail("🔒 Password sbagliata. Controllala e riprova."); return null; }
+            /* Aspetta un attimo per ricevere le presenze e contare chi c'e' gia' */
+            return new Promise(function (resolve) { setTimeout(resolve, 2500); }).then(function () {
+              if (activeOthers() >= MAX_USERS) {
+                gateFail("👥 La chat è piena: ci sono già " + MAX_USERS + " persone dentro. Riprova tra un po'.");
+                return null;
+              }
+              return deriveKey(password);
+            });
+          }).then(function (key) {
+            if (!key) return;
+            cryptoKey = key;
+            myName = name;
+            try { localStorage.setItem("chatPrivataNome", myName); } catch (e) {}
+            entered = true;
+            gateScreen.classList.remove("show");
+            passInput.value = "";
+            refreshNameLabel();
+            startPresence();
+            var queued = pendingEncrypted; pendingEncrypted = [];
+            queued.forEach(function (item) { handleEncrypted(item.topic, item.payload); });
+            render(true);
+            showToast("🔓 Benvenuto, " + myName + "!");
+            inputEl.focus();
+          }).catch(function () { gateFail("⚠️ Qualcosa è andato storto. Riprova."); });
+        }
+        enterBtn.addEventListener("click", tryEnter);
+        passInput.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); tryEnter(); } });
+        nameInput.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); passInput.focus(); } });
+        function refreshNameLabel() { myNameLabel.textContent = myName ? "Sei entrato come: " + myName : ""; }
+        document.getElementById("changeNameBtn").addEventListener("click", function () {
+          askTextFn("Scrivi il tuo nuovo nome:", myName).then(function (name) {
+            if (!name || !name.trim()) return;
+            myName = name.trim().slice(0, 30);
+            try { localStorage.setItem("chatPrivataNome", myName); } catch (e) {}
+            refreshNameLabel(); render(false);
+          });
+        });
+
+        /* ---------- Invio messaggi ---------- */
+        function newId() {
+          if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+          return "id-" + Date.now() + "-" + Math.random().toString(16).slice(2);
+        }
+        var sending = false;
+        function sendText(rawText) {
+          var text = (rawText || "").trim();
+          if (!text || !entered) return;
+          if (isBlocked(myName)) { showError("🚫 L'amministratore ti ha bloccato: non puoi scrivere in questa chat."); return; }
+          if (sending) return;
+          sending = true;
+          sendBtn.disabled = true;
+          hideError();
+          var msg = { name: myName, text: text, ts: Date.now(), id: newId() };
+          addMessage(msg, true);
+          encryptJSON(msg).then(function (payload) {
+            return publishWithRetry(TOPIC + "/msg/" + msg.id, payload, true);
+          }).catch(function () {
+            messages = messages.filter(function (m) { return m.id !== msg.id; });
+            delete seenIds[msg.id];
+            render(false);
+            if (!inputEl.value.trim()) inputEl.value = text;
+            autoGrow();
+            showError("⚠️ Messaggio non inviato. Controlla la connessione a internet e tocca di nuovo Invia.");
+            inputEl.focus();
+          }).then(function () { sending = false; sendBtn.disabled = false; });
+        }
+        document.getElementById("composer").addEventListener("submit", function (ev) {
+          ev.preventDefault();
+          var text = inputEl.value;
+          if (!text.trim()) return;
+          inputEl.value = ""; autoGrow();
+          sendText(text);
+          inputEl.focus();
+        });
+        inputEl.addEventListener("keydown", function (ev) {
+          if (ev.key === "Enter" && !ev.shiftKey) {
+            ev.preventDefault();
+            if (document.getElementById("composer").requestSubmit) document.getElementById("composer").requestSubmit();
+            else sendBtn.click();
+          }
+        });
+        function autoGrow() {
+          inputEl.style.height = "auto";
+          inputEl.style.height = Math.min(inputEl.scrollHeight, 140) + "px";
+        }
+        inputEl.addEventListener("input", autoGrow);
+
+        /* ---------- Frasi pronte ed emoji ---------- */
+        var PHRASES = ["Ciao! 👋", "Come stai?", "Tutto bene 😊", "Buongiorno ☀️", "Grazie! 🙏", "A presto!"];
+        var chipsEl = document.getElementById("chips");
+        PHRASES.forEach(function (p) {
+          var b = document.createElement("button");
+          b.type = "button"; b.className = "chip"; b.textContent = p;
+          b.addEventListener("click", function () { sendText(p); });
+          chipsEl.appendChild(b);
+        });
+        var EMOJIS = ["😀", "😂", "❤️", "👍", "👋", "🎉", "😢"];
+        var emojisEl = document.getElementById("emojis");
+        EMOJIS.forEach(function (e) {
+          var b = document.createElement("button");
+          b.type = "button"; b.className = "emojiBtn"; b.textContent = e;
+          b.setAttribute("aria-label", "Invia la faccina " + e);
+          b.addEventListener("click", function () { sendText(e); });
+          emojisEl.appendChild(b);
+        });
+
+        /* ---------- Microfono: dettatura ---------- */
+        var Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!Recognition) { micBtn.style.display = "none"; }
+        else {
+          var recognition = null, listening = false;
+          micBtn.addEventListener("click", function () {
+            if (listening && recognition) { recognition.stop(); return; }
+            recognition = new Recognition();
+            recognition.lang = "it-IT"; recognition.interimResults = false; recognition.maxAlternatives = 1;
+            recognition.onstart = function () {
+              listening = true; micBtn.classList.add("listening"); micBtn.textContent = "🔴";
+              showToast("🎤 Sto ascoltando… parla pure");
+            };
+            recognition.onresult = function (e) {
+              var said = e.results[0][0].transcript.trim();
+              if (said) {
+                inputEl.value = inputEl.value.trim() ? inputEl.value.trim() + " " + said : said;
+                autoGrow(); inputEl.focus();
+              }
+            };
+            recognition.onerror = function () { showError("⚠️ Non ho sentito bene. Riprova a parlare vicino al telefono."); };
+            recognition.onend = function () {
+              listening = false; micBtn.classList.remove("listening"); micBtn.textContent = "🎤";
+            };
+            try { recognition.start(); } catch (e) {}
+          });
+        }
+
+        /* ---------- Altoparlante: ascolta il messaggio ---------- */
+        function speakMessage(m) {
+          if (!("speechSynthesis" in window)) { showError("⚠️ Questo telefono non può leggere i messaggi ad alta voce."); return; }
+          window.speechSynthesis.cancel();
+          var utter = new SpeechSynthesisUtterance(m.name + " dice: " + m.text);
+          utter.lang = "it-IT"; utter.rate = 0.95;
+          var voices = window.speechSynthesis.getVoices();
+          for (var i = 0; i < voices.length; i++) {
+            if (voices[i].lang && voices[i].lang.toLowerCase().indexOf("it") === 0) { utter.voice = voices[i]; break; }
+          }
+          window.speechSynthesis.speak(utter);
+        }
+        if ("speechSynthesis" in window) {
+          window.speechSynthesis.getVoices();
+          window.speechSynthesis.onvoiceschanged = function () { window.speechSynthesis.getVoices(); };
+        }
+
+        /* ---------- Finestra di domanda dentro la pagina ---------- */
+        var askScreen = document.getElementById("askScreen");
+        var askText = document.getElementById("askText");
+        var askInput = document.getElementById("askInput");
+        var askResolve = null;
+        function askClose(value) {
+          askScreen.classList.remove("show");
+          if (askResolve) { var r = askResolve; askResolve = null; r(value); }
+        }
+        document.getElementById("askOk").addEventListener("click", function () {
+          askClose(askInput.style.display === "none" ? true : askInput.value);
+        });
+        document.getElementById("askCancel").addEventListener("click", function () {
+          askClose(askInput.style.display === "none" ? false : null);
+        });
+        askInput.addEventListener("keydown", function (ev) {
+          if (ev.key === "Enter") { ev.preventDefault(); askClose(askInput.value); }
+        });
+        function askTextFn(question, initial) {
+          return new Promise(function (resolve) {
+            askResolve = resolve;
+            askText.textContent = question;
+            askInput.style.display = "block";
+            askInput.value = initial || "";
+            askScreen.classList.add("show");
+            setTimeout(function () { askInput.focus(); }, 60);
+          });
+        }
+        function askConfirmFn(question) {
+          return new Promise(function (resolve) {
+            askResolve = resolve;
+            askText.textContent = question;
+            askInput.style.display = "none";
+            askScreen.classList.add("show");
+          });
+        }
+
+        /* ---------- Comandi dell'amministratore (Paolo) ---------- */
+        var adminBar = document.getElementById("adminBar");
+        function showAdmin() { adminBar.classList.add("show"); }
+        try { if (localStorage.getItem("chatPrivataAdmin") === "1") showAdmin(); } catch (e) {}
+        document.getElementById("adminBtn").addEventListener("click", function () {
+          if (adminBar.classList.contains("show")) { adminBar.classList.remove("show"); return; }
+          askTextFn("Scrivi la parola segreta dell'amministratore:").then(function (word) {
+            if (!word) return;
+            sha256Hex(word.trim().toLowerCase()).then(function (hash) {
+              if (hash === ADMIN_HASH) {
+                try { localStorage.setItem("chatPrivataAdmin", "1"); } catch (e) {}
+                showAdmin();
+                showToast("👑 Comandi aperti, amministratore!");
+              } else { showError("🔑 Parola segreta sbagliata."); }
+            });
+          });
+        });
+        document.getElementById("adminClear").addEventListener("click", function () {
+          askConfirmFn("Cancello TUTTI i messaggi per tutti?").then(function (ok) {
+            if (!ok) return;
+            messages.forEach(function (m) { publishAll(TOPIC + "/msg/" + m.id, "", true); });
+            publishControl("cleared", { ts: Date.now() });
+            showToast("🧹 Chat pulita!");
+          });
+        });
+        document.getElementById("adminDeleteLast").addEventListener("click", function () {
+          if (!messages.length) { showToast("Non ci sono messaggi da cancellare."); return; }
+          var last = messages[messages.length - 1];
+          askConfirmFn("Cancello l'ultimo messaggio di " + last.name + "?").then(function (ok) {
+            if (!ok) return;
+            var ids = Object.keys(deletedIds); ids.push(last.id);
+            publishControl("deleted", { ids: ids, ts: Date.now() });
+            publishAll(TOPIC + "/msg/" + last.id, "", true);
+            showToast("🗑️ Messaggio cancellato.");
+          });
+        });
+        document.getElementById("adminAnnounce").addEventListener("click", function () {
+          askTextFn("Scrivi l'annuncio che vedono tutti in alto (vuoto = togli l'annuncio):").then(function (text) {
+            if (text === null) return;
+            publishControl("announcement", { text: text.trim().slice(0, 200), ts: Date.now() });
+            showToast(text.trim() ? "📣 Annuncio pubblicato!" : "Annuncio tolto.");
+          });
+        });
+        document.getElementById("adminBlock").addEventListener("click", function () {
+          askTextFn("Scrivi il nome da bloccare:").then(function (name) {
+            if (!name || !name.trim()) return;
+            var names = blockedNames.slice();
+            var key = name.trim().toLowerCase();
+            if (names.indexOf(key) === -1) names.push(key);
+            publishControl("blocked", { names: names, ts: Date.now() });
+            showToast("🚫 " + name.trim() + " bloccato.");
+          });
+        });
+        document.getElementById("adminUnblock").addEventListener("click", function () {
+          if (!blockedNames.length) { showToast("Nessun nome bloccato."); return; }
+          askTextFn("Nomi bloccati: " + blockedNames.join(", ") + "\nScrivi il nome da sbloccare:").then(function (name) {
+            if (!name || !name.trim()) return;
+            var key = name.trim().toLowerCase();
+            publishControl("blocked", { names: blockedNames.filter(function (n) { return n !== key; }), ts: Date.now() });
+            showToast("✅ " + name.trim() + " sbloccato.");
+          });
+        });
+
+        /* ---------- Invita (solo il link, MAI la password) ---------- */
+        document.getElementById("inviteBtn").addEventListener("click", function () {
+          var url = location.href;
+          var shareData = {
+            title: "Chat privata di Paolo",
+            text: "Ciao! Entra nella chat privata di Paolo: tocca il link, scrivi il tuo nome e la password che ti ha dato Paolo 🔒",
+            url: url
+          };
+          if (navigator.share) { navigator.share(shareData).catch(function () {}); return; }
+          function copied() { showToast("Link copiato ✅ Mandalo a chi vuoi invitare (la password dagliela a parte)"); }
+          function copyFailed() { showError("⚠️ Non riesco a copiare il link. Copialo dalla barra del browser."); }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(url).then(copied).catch(function () { fallbackCopy(); });
+          } else { fallbackCopy(); }
+          function fallbackCopy() {
+            var ta = document.createElement("textarea");
+            ta.value = url; ta.style.position = "fixed"; ta.style.opacity = "0";
+            document.body.appendChild(ta); ta.select();
+            var ok = false;
+            try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+            document.body.removeChild(ta);
+            if (ok) copied(); else copyFailed();
+          }
+        });
+
+        /* ---------- Icona sul telefono ---------- */
+        var deferredInstall = null;
+        window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); deferredInstall = e; });
+        document.getElementById("installBtn").addEventListener("click", function () {
+          if (deferredInstall) {
+            deferredInstall.prompt();
+            deferredInstall.userChoice.then(function () { deferredInstall = null; });
+          } else {
+            askConfirmFn("Per mettere l'icona sul telefono:\n1) Tocca i tre puntini ⋮ in alto nel browser\n2) Tocca \"Aggiungi a schermata Home\"\n3) Tocca \"Aggiungi\"\n\nPoi troverai l'icona della chat tra le tue app 💬");
+          }
+        });
+
+        /* ---------- Videochiamata (WebRTC, massimo 5) ----------
+           Segnalazione cifrata sullo stesso canale MQTT. Chi e' gia' in
+           chiamata chiama chi entra nuovo. */
+        var videoBtn = document.getElementById("videoBtn");
+        var videoPanel = document.getElementById("videoPanel");
+        var videoGrid = document.getElementById("videoGrid");
+        var muteBtn = document.getElementById("muteBtn");
+        var camBtn = document.getElementById("camBtn");
+        var inCall = false;
+        var localStream = null;
+        var peers = {}; /* cid -> {pc, tile, name} */
+        var RTC_CONFIG = { iceServers: [
+          { urls: "stun:stun.l.google.com:19302" },
+          { urls: "stun:stun1.l.google.com:19302" }
+        ] };
+
+        function sendSignal(to, data) {
+          data.from = myCid;
+          data.name = myName;
+          encryptJSON(data).then(function (payload) {
+            publishAll(TOPIC + "/signal/" + to, payload, false);
+          }).catch(function () {});
+        }
+        function makeTile(cid, name, stream, muted) {
+          var tile = document.createElement("div");
+          tile.className = "tile"; tile.id = "tile-" + cid;
+          var video = document.createElement("video");
+          video.autoplay = true; video.playsInline = true; video.muted = !!muted;
+          if (stream) video.srcObject = stream;
+          tile.appendChild(video);
+          var label = document.createElement("span");
+          label.className = "tileName"; label.textContent = name;
+          tile.appendChild(label);
+          videoGrid.appendChild(tile);
+          return tile;
+        }
+        function removePeer(cid) {
+          var peer = peers[cid];
+          if (!peer) return;
+          try { peer.pc.close(); } catch (e) {}
+          if (peer.tile && peer.tile.parentNode) peer.tile.parentNode.removeChild(peer.tile);
+          delete peers[cid];
+        }
+        function createPeer(cid, name) {
+          if (peers[cid]) return peers[cid];
+          var pc = new RTCPeerConnection(RTC_CONFIG);
+          var peer = { pc: pc, tile: null, name: name || "Amico" };
+          peers[cid] = peer;
+          if (localStream) {
+            localStream.getTracks().forEach(function (track) { pc.addTrack(track, localStream); });
+          }
+          pc.ontrack = function (ev) {
+            if (!peer.tile) peer.tile = makeTile(cid, peer.name, ev.streams[0], false);
+            else {
+              var v = peer.tile.querySelector("video");
+              if (v && v.srcObject !== ev.streams[0]) v.srcObject = ev.streams[0];
+            }
+          };
+          pc.onicecandidate = function (ev) {
+            if (ev.candidate) sendSignal(cid, { kind: "ice", candidate: ev.candidate.toJSON() });
+          };
+          pc.onconnectionstatechange = function () {
+            if (pc.connectionState === "failed" || pc.connectionState === "closed") removePeer(cid);
+          };
+          return peer;
+        }
+        function callPeer(cid, name) {
+          var peer = createPeer(cid, name);
+          peer.pc.createOffer().then(function (offer) {
+            return peer.pc.setLocalDescription(offer);
+          }).then(function () {
+            sendSignal(cid, { kind: "offer", sdp: peer.pc.localDescription.toJSON() });
+          }).catch(function () {});
+        }
+        function handleSignal(data) {
+          if (!data || !data.from || data.from === myCid || !inCall) return;
+          var cid = data.from;
+          if (data.kind === "join") {
+            if (Object.keys(peers).length < MAX_USERS - 1) callPeer(cid, data.name);
+          } else if (data.kind === "offer") {
+            var peer = createPeer(cid, data.name);
+            peer.pc.setRemoteDescription(new RTCSessionDescription(data.sdp)).then(function () {
+              return peer.pc.createAnswer();
+            }).then(function (answer) {
+              return peer.pc.setLocalDescription(answer);
+            }).then(function () {
+              sendSignal(cid, { kind: "answer", sdp: peer.pc.localDescription.toJSON() });
+            }).catch(function () {});
+          } else if (data.kind === "answer") {
+            if (peers[cid]) peers[cid].pc.setRemoteDescription(new RTCSessionDescription(data.sdp)).catch(function () {});
+          } else if (data.kind === "ice") {
+            if (peers[cid] && data.candidate) {
+              peers[cid].pc.addIceCandidate(new RTCIceCandidate(data.candidate)).catch(function () {});
+            }
+          } else if (data.kind === "bye") {
+            removePeer(cid);
+          }
+        }
+        function joinCall() {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            showError("⚠️ Questo telefono non supporta la videochiamata nel browser.");
+            return;
+          }
+          videoBtn.disabled = true;
+          videoBtn.textContent = "Accendo la telecamera… ⏳";
+          navigator.mediaDevices.getUserMedia({ video: true, audio: true }).then(function (stream) {
+            localStream = stream;
+            inCall = true;
+            videoPanel.classList.add("show");
+            videoGrid.innerHTML = "";
+            makeTile("me", myName + " (tu)", stream, true);
+            videoBtn.disabled = false;
+            videoBtn.textContent = "📞 Esci dalla videochiamata";
+            videoBtn.classList.add("incall");
+            muteBtn.classList.remove("off"); muteBtn.textContent = "🎤 Microfono";
+            camBtn.classList.remove("off"); camBtn.textContent = "📷 Telecamera";
+            sendSignal("all", { kind: "join" });
+            showToast("📹 Sei in videochiamata! Chi è già dentro ti vedrà tra poco.");
+          }).catch(function () {
+            videoBtn.disabled = false;
+            videoBtn.textContent = "📹 Videochiamata";
+            showError("⚠️ Non riesco ad accendere telecamera e microfono. Controlla di aver dato il permesso al browser.");
+          });
+        }
+        function leaveCall() {
+          if (!inCall) return;
+          sendSignal("all", { kind: "bye" });
+          Object.keys(peers).forEach(removePeer);
+          if (localStream) localStream.getTracks().forEach(function (t) { t.stop(); });
+          localStream = null;
+          inCall = false;
+          videoGrid.innerHTML = "";
+          videoPanel.classList.remove("show");
+          videoBtn.textContent = "📹 Videochiamata";
+          videoBtn.classList.remove("incall");
+        }
+        videoBtn.addEventListener("click", function () {
+          if (!entered) return;
+          if (inCall) leaveCall(); else joinCall();
+        });
+        document.getElementById("hangupBtn").addEventListener("click", leaveCall);
+        muteBtn.addEventListener("click", function () {
+          if (!localStream) return;
+          var track = localStream.getAudioTracks()[0];
+          if (!track) return;
+          track.enabled = !track.enabled;
+          muteBtn.classList.toggle("off", !track.enabled);
+          muteBtn.textContent = track.enabled ? "🎤 Microfono" : "🔇 Microfono spento";
+        });
+        camBtn.addEventListener("click", function () {
+          if (!localStream) return;
+          var track = localStream.getVideoTracks()[0];
+          if (!track) return;
+          track.enabled = !track.enabled;
+          camBtn.classList.toggle("off", !track.enabled);
+          camBtn.textContent = track.enabled ? "📷 Telecamera" : "🚫 Telecamera spenta";
+        });
+
+        /* ---------- Avvio ---------- */
+        refreshNameLabel();
+        render(true);
+        connectMqtt();
+        setInterval(refreshPresence, 10000);
+        if (myName) passInput.focus(); else nameInput.focus();
+      })();
+    </script>
+  </body>
+</html>
