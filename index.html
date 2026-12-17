@@ -871,7 +871,7 @@
           });
         }
         /* ---------- Comandi del padrone di casa (parola segreta) ---------- */
-        var ADMIN_HASH = "12999968d589ede0f81e5c7f85c309967877c8b25bc310a6242ce32388e8462b";
+        var ADMIN_HASH = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
         var adminBar = document.getElementById("adminBar");
         function sha256Hex(text) {
           return crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)).then(function (buf) {
